@@ -1,4 +1,4 @@
-import { MonitorPlay, Skull, Play, Square, RotateCcw, Volume2, Download, AlertTriangle, CheckCircle2, Lock, ArrowRight } from "lucide-react";
+import { MonitorPlay, Skull, Play, Square, RotateCcw, Volume2, Download, AlertTriangle, CheckCircle2, Lock, ArrowRight, Settings } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { evaluacionApi } from "../../api/evaluacion";
 import { participantesApi } from "../../api/participantes";
@@ -48,7 +48,7 @@ export function DashboardPage() {
   });
 
   const iniciarMutation = useMutation({
-    mutationFn: () => evaluacionApi.iniciarTurno(participanteSel, palabraSel),
+    mutationFn: () => evaluacionApi.iniciarTurno(participanteSel),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["estado-concurso"] }),
   });
 
@@ -82,6 +82,11 @@ export function DashboardPage() {
   const toggleJuezMutation = useMutation({
     mutationFn: ({ id, estado }: { id: string, estado: "activo" | "inactivo" }) => juecesApi.toggleEstado(id, estado),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["jueces-activos"] }),
+  });
+
+  const configurarRondasMutation = useMutation({
+    mutationFn: evaluacionApi.configurarRondas,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["estado-concurso"] }),
   });
 
   if (isLoading) return <div className="p-6 sb-mono">Cargando...</div>;
@@ -142,26 +147,47 @@ export function DashboardPage() {
         
         {/* COLUMNA IZQUIERDA */}
         <div className="space-y-6">
-          <div className="sb-panel p-6 space-y-4">
-            {enEspera ? (
+          <div className={`sb-panel p-6 space-y-4 transition-colors ${enMuerteSubita ? 'border-[var(--vermilion)] bg-[var(--vermilion)]/5' : ''}`}>
+            
+            {/* 🔴 FASE 2: BLOQUEO DE RONDAS 🔴 */}
+                         {!estado?.total_rondas ? (
+              <div className="text-center space-y-6 py-6">
+                <Settings size={56} className="mx-auto text-[var(--gold)]" />
+                <h2 className="text-2xl font-bold sb-champagne">Confirmar Inicio del Torneo</h2>
+                <p className="text-sm text-[var(--muted)] max-w-md mx-auto">
+                  El torneo consta de 3 rondas (Fácil, Media, Difícil). Una vez confirmado, el orden de los participantes se asignará al azar y no podrás cambiarlo.
+                </p>
+                
+                <button
+                  onClick={() => configurarRondasMutation.mutate()}
+                  disabled={configurarRondasMutation.isPending}
+                  className="sb-btn sb-btn-primary text-xl px-12 py-4 mt-4"
+                >
+                  {configurarRondasMutation.isPending ? "Iniciando..." : "🚀 Iniciar Torneo Oficial"}
+                </button>
+              </div>
+            ) : enEspera ? (
+              
+              // INICIAR TURNO NORMAL
               <div className="space-y-3">
-                <h2 className="text-lg font-semibold sb-champagne flex items-center">
-                  <Play size={18} className="mr-2 text-[var(--gold)]"/>
-                  Iniciar Turno
-                </h2>
+                <div className="flex justify-between items-center mb-2">
+                  <h2 className="text-lg font-semibold sb-champagne flex items-center">
+                    <Play size={18} className="mr-2 text-[var(--gold)]"/>
+                    Iniciar Turno
+                  </h2>
+                  <span className="sb-chip sb-chip-patina font-bold">Ronda {estado.ronda_actual} de {estado.total_rondas}</span>
+                </div>
                 <select className="sb-input" value={participanteSel} onChange={e => setParticipanteSel(e.target.value)}>
                   <option value="">Selecciona participante...</option>
                   {participantes?.data.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
                 </select>
-                <select className="sb-input" value={palabraSel} onChange={e => setPalabraSel(e.target.value)}>
-                  <option value="">Selecciona palabra...</option>
-                  {palabras?.data.map(p => <option key={p.id} value={p.id}>{p.palabra} ({p.nivel_mcer})</option>)}
-                </select>
                 <button className="sb-btn sb-btn-primary w-full" disabled={!participanteSel || !palabraSel} onClick={() => iniciarMutation.mutate()}>
-                  <Play size={16} className="mr-2"/> Iniciar Turno
+                  <Play size={16} className="mr-2"/> Iniciar Turno y sortear palabra
                 </button>
               </div>
             ) : (
+              
+              // ALUMNO EN TURNO
               <div className="space-y-4">
                 <div className="sb-inset p-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                   <div>

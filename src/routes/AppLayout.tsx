@@ -2,6 +2,7 @@ import { HelpCircle } from "lucide-react";
 import { Outlet, NavLink, useNavigate } from "react-router";
 import { useAuth } from "../auth/AuthContext";
 import { useState } from "react";
+import logoCentro from "../assets/CLogo.png";
 
 export function AppLayout() {
   const { user, logout } = useAuth();
@@ -31,13 +32,20 @@ export function AppLayout() {
           >
             ☰
           </button>
-          <svg width="24" height="24" viewBox="0 0 30 30">
-            <rect width="30" height="30" rx="4" fill="var(--gold)" />
-            <path d="M7 23 L23 7" stroke="var(--ink)" strokeWidth="2.5" />
-          </svg>
-          <h1 className="sb-wordmark text-sm text-[var(--champagne)] hidden sm:block">
-            Spelling Bee 2026
-          </h1>
+          {/* Aqui va el logo */}
+          <img 
+            src={logoCentro} 
+            alt="Logo Centro Lenguas" 
+            className="h-12 w-auto object-contain"
+          />
+          <div>
+            <h1 className="sb-wordmark text-base md:text-lg text-[var(--champagne)] leading-tight">
+              Spelling Bee
+            </h1>
+            <p className="text-xs md:text-sm text-[var(--gold)] tracking-widest uppercase font-bold">
+              Centro de Lenguas
+            </p>
+          </div>
         </div>
 
         <div className="flex items-center gap-4">

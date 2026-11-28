@@ -13,7 +13,7 @@ export function AyudaPage() {
             <span className="text-[var(--gold)] group-open:rotate-180 transition-transform">▼</span>
           </summary>
           <p className="mt-3 text-sm text-[var(--muted)]">
-            Ve al Dashboard, en la esquina superior derecha haz clic en el botón "💀 Muerte Súbita". El sistema cambiará la ronda actual y te permitirá seleccionar a los participantes empatados.
+            Ve al Dashboard, en la esquina superior derecha haz clic en el botón "Muerte Súbita". El sistema cambiará la ronda actual y te permitirá seleccionar a los participantes empatados.
           </p>
         </details>
 

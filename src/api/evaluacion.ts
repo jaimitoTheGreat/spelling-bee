@@ -19,23 +19,34 @@ export const evaluacionApi = {
   },
 
   // ─── Para el Organizador ───
-  iniciarTurno: async (participanteId: string, palabraId: string) => {
-    // 1. Cambiamos el estado (bloquea votación)
-    const { error: errEstado } = await supabase
-      .from("estado_concurso")
-      .update({ participante_actual_id: participanteId, palabra_actual_id: palabraId, votacion_abierta: false })
+  iniciarTurno: async (participanteId: string) => {
+    // 1. Averiguar en qué ronda estamos para elegir el nivel de palabra
+    const { data: estado } = await supabase.from("estado_concurso").select("ronda_actual, tipo_ronda").eq("id", 1).single();
+    const ronda = estado?.ronda_actual || 1;
+    
+    let nivelPalabra = "Fácil";
+    if (ronda === 2) nivelPalabra = "Media";
+    if (ronda === 3) nivelPalabra = "Difícil";
+
+    // 2. Seleccionar una palabra AL AZAR del nivel correspondiente
+    const { data: palabras } = await supabase.from("vocabulario")
+      .select("id")
+      .eq("nivel_mcer", nivelPalabra)
+      .limit(20); // Traemos varias para elegir una al azar
+
+    if (!palabras || palabras.length === 0) throw new Error(`No hay palabras registradas para el nivel ${nivelPalabra}`);
+    
+    const palabraAlAzar = palabras[Math.floor(Math.random() * palabras.length)];
+
+    // 3. Iniciar el turno con la palabra elegida
+    const { error: errEstado } = await supabase.from("estado_concurso")
+      .update({ participante_actual_id: participanteId, palabra_actual_id: palabraAlAzar.id, votacion_abierta: false })
       .eq("id", 1);
+      
     if (errEstado) throw new Error(errEstado.message);
 
-    // 2. Marcamos la palabra como usada
-    const { error: errPalabra } = await supabase
-      .from("vocabulario")
-      .update({ usado: true })
-      .eq("id", palabraId);
-    if (errPalabra) throw new Error(errPalabra.message);
-
-    // 3. Limpiamos votos anteriores de esa palabra por si acaso
-    await supabase.from("evaluaciones").delete().eq("palabra_id", palabraId);
+    // 4. Marcar la palabra como usada
+    await supabase.from("vocabulario").update({ usado: true }).eq("id", palabraAlAzar.id);
   },
 
   finalizarTurno: async () => {
@@ -117,5 +128,15 @@ export const evaluacionApi = {
       // 4. Registramos en el historial
       await supabase.from("historial_eventos").insert([{ mensaje: "Turno reiniciado. Votos borrados.", tipo: "alerta" }]);
     }
+  },
+
+  configurarRondas: async () => {
+    // Fijamos 3 rondas obligatorias y reiniciamos el concurso
+    const { error } = await supabase.from("estado_concurso").update({ 
+      total_rondas: 3, 
+      ronda_actual: 1,
+      tipo_ronda: "regular"
+    }).eq("id", 1);
+    if (error) throw new Error(error.message);
   },
 };

@@ -72,4 +72,10 @@ export const participantesApi = {
     const { error: e2 } = await supabase.from("participantes").update({ orden_participacion: orden1 }).eq("id", id2);
     if (e1 || e2) throw new Error("Error al actualizar el orden");
   },
+
+  actualizar: async (id: string, datos: { nombre: string; institucion: string; nivel_mcer: string }) => {
+    const { error } = await supabase.from("participantes").update(datos).eq("id", id);
+    if (error) throw new Error(error.message);
+  },
+  
 };

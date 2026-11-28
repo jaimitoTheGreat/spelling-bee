@@ -4,12 +4,13 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { participantesApi } from "../../api/participantes";
 import { participanteSchema, type ParticipanteForm } from "../../schemas/participante";
-import type { NivelMCER, EstadoParticipante } from "../../types";
+import type { NivelMCER, EstadoParticipante, Participante } from "../../types"; // <-- Import type corregido
 
 const LIMIT = 10;
 
 export function ParticipantesPage() {
   const queryClient = useQueryClient();
+  const [participanteEditando, setParticipanteEditando] = useState<Participante | null>(null);
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const [filtroNivel, setFiltroNivel] = useState<NivelMCER | "">("");
@@ -33,7 +34,7 @@ export function ParticipantesPage() {
     }),
   });
 
-  const { register, handleSubmit, reset} = useForm<ParticipanteForm>({
+  const { register, handleSubmit, reset } = useForm<ParticipanteForm>({
     resolver: zodResolver(participanteSchema),
     defaultValues: { nivel_mcer: "B1" }
   });
@@ -44,6 +45,15 @@ export function ParticipantesPage() {
       queryClient.invalidateQueries({ queryKey: ["participantes"] });
       queryClient.invalidateQueries({ queryKey: ["participantes-metricas"] });
       reset();
+    },
+  });
+
+  const editarMutation = useMutation({
+    mutationFn: ({ id, ...datos }: any) => participantesApi.actualizar(id, datos),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["participantes"] });
+      setParticipanteEditando(null);
+      alert("Participante actualizado correctamente");
     },
   });
 
@@ -94,7 +104,7 @@ export function ParticipantesPage() {
 
       <div className="sb-panel p-6">
         <h2 className="text-lg font-semibold sb-champagne mb-4">Registrar Participante</h2>
-                <form onSubmit={handleSubmit(onSubmit)} className="grid grid-cols-1 md:grid-cols-12 gap-3 w-full">
+        <form onSubmit={handleSubmit(onSubmit)} className="grid grid-cols-1 md:grid-cols-12 gap-3 w-full">
           <div className="md:col-span-4">
             <input {...register("nombre")} className="sb-input w-full" placeholder="Nombre completo" />
           </div>
@@ -114,7 +124,8 @@ export function ParticipantesPage() {
         </form>
       </div>
 
-              <div className="p-4 border-b border-[var(--rule)] grid grid-cols-1 md:grid-cols-12 gap-3">
+      <div className="sb-panel"> {/* Contenedor blanco para la tabla y filtros */}
+        <div className="p-4 border-b border-[var(--rule)] grid grid-cols-1 md:grid-cols-12 gap-3">
           <div className="md:col-span-6">
             <input type="text" placeholder="Buscar por nombre..." className="sb-input w-full" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
           </div>
@@ -143,13 +154,14 @@ export function ParticipantesPage() {
                 <th className="p-4 sb-mono text-[var(--faint)] font-normal">Institución</th>
                 <th className="p-4 sb-mono text-[var(--faint)] font-normal">Nivel</th>
                 <th className="p-4 sb-mono text-[var(--faint)] font-normal">Estado</th>
+                <th className="p-4 sb-mono text-[var(--faint)] font-normal text-right">Acciones</th> {/* <-- Columna agregada */}
               </tr>
             </thead>
             <tbody>
               {isLoading ? (
-                <tr><td colSpan={5} className="p-8 text-center text-[var(--muted)]">Cargando...</td></tr>
+                <tr><td colSpan={6} className="p-8 text-center text-[var(--muted)]">Cargando...</td></tr>
               ) : lista?.data.length === 0 ? (
-                <tr><td colSpan={5} className="p-8 text-center text-[var(--muted)]">No se encontraron participantes.</td></tr>
+                <tr><td colSpan={6} className="p-8 text-center text-[var(--muted)]">No se encontraron participantes.</td></tr>
               ) : (
                 lista?.data.map((p, index) => (
                   <tr key={p.id} className="border-b border-[var(--rule)] last:border-0 hover:bg-[var(--deep)]/50">
@@ -165,6 +177,14 @@ export function ParticipantesPage() {
                     <td className="p-4 font-mono">{p.nivel_mcer}</td>
                     <td className="p-4">
                       <span className={`sb-chip ${p.estado === 'activo' ? 'sb-chip-patina' : p.estado === 'clasificado' ? 'sb-chip-gold' : ''}`}>{p.estado}</span>
+                    </td>
+                    <td className="p-4 text-right"> {/* <-- Celda agregada con el botón */}
+                      <button 
+                        onClick={() => setParticipanteEditando(p)} 
+                        className="sb-link text-[var(--patina)]"
+                      >
+                        Editar
+                      </button>
                     </td>
                   </tr>
                 ))
@@ -184,5 +204,53 @@ export function ParticipantesPage() {
           </div>
         </div>
       </div>
+
+      {/* MODAL DE EDICIÓN (Ahora sí está dentro del return correctamente) */}
+      {participanteEditando && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <div className="bg-[var(--raised)] p-6 rounded-lg w-full max-w-md border border-[var(--rule)]">
+            <h2 className="text-xl font-semibold sb-champagne mb-4">Editar Participante</h2>
+            
+            <form onSubmit={(e) => {
+              e.preventDefault();
+              const form = new FormData(e.currentTarget);
+              editarMutation.mutate({
+                id: participanteEditando.id,
+                nombre: form.get("nombre"),
+                institucion: form.get("institucion"),
+                nivel_mcer: form.get("nivel_mcer"),
+              });
+            }} className="space-y-4">
+              
+              <div>
+                <label className="sb-mono text-[var(--faint)] mb-1 block">Nombre</label>
+                <input name="nombre" className="sb-input" defaultValue={participanteEditando?.nombre} required />
+              </div>
+              
+              <div>
+                <label className="sb-mono text-[var(--faint)] mb-1 block">Institución</label>
+                <input name="institucion" className="sb-input" defaultValue={participanteEditando?.institucion} required />
+              </div>
+              
+              <div>
+                <label className="sb-mono text-[var(--faint)] mb-1 block">Nivel MCER</label>
+                <select name="nivel_mcer" className="sb-input" defaultValue={participanteEditando?.nivel_mcer}>
+                  {["A1", "A2", "B1", "B2", "C1", "C2"].map(n => <option key={n} value={n}>{n}</option>)}
+                </select>
+              </div>
+
+              <div className="flex justify-end gap-2 mt-6">
+                <button type="button" onClick={() => setParticipanteEditando(null)} className="sb-btn sb-btn-secondary">
+                  Cancelar
+                </button>
+                <button type="submit" disabled={editarMutation.isPending} className="sb-btn sb-btn-primary">
+                  {editarMutation.isPending ? "Guardando..." : "Guardar Cambios"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

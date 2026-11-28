@@ -8,7 +8,7 @@ export interface Usuario {
 }
 
 export type NivelMCER = 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2';
-export type NivelDificultad = 'Fácil' | 'Medio' | 'Difícil' | 'Extremo' | 'Muerte Súbita';
+export type NivelDificultad = 'Fácil' | 'Medio' | 'Difícil';
 export type EstadoParticipante = 'activo' | 'clasificado' | 'eliminado';
 
 export interface Participante {
@@ -54,6 +54,11 @@ export interface EstadoConcurso {
   tipo_ronda: 'regular' | 'muerte_subita';
   ronda_actual: number;
   updated_at: string;
+  // Nuevos campos del Sprint V:
+  total_rondas: number | null;
+  secuencia_resultados: string[];
+  indice_secuencia: number;
+  mostrando_resultados: boolean;
 }
 
 export const CRITERIOS = [
