@@ -4,6 +4,7 @@ import { useNavigate, Link } from "react-router";
 import { loginSchema, type LoginForm } from "../../schemas/auth";
 import { useAuth } from "../../auth/AuthContext";
 import { useState } from "react";
+import { LogoNova } from "../../components/LogoNova";
 
 export function LoginPage() {
   const { login } = useAuth();
@@ -28,9 +29,7 @@ export function LoginPage() {
     <div className="flex min-h-screen flex-col items-center justify-center p-6 bg-[var(--lacquer)]">
       <div className="w-full max-w-md space-y-6">
         <div className="text-center">
-          <h1 className="sb-display text-4xl text-[var(--champagne)]">
-            Spelling Bee <span className="text-[var(--gold)]">Nova</span>
-          </h1>
+          <LogoNova size="lg" vertical={true}/>
           <p className="sb-mono text-[var(--faint)] mt-2">Acceso Organizador</p>
         </div>
 

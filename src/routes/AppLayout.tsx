@@ -2,7 +2,7 @@ import { HelpCircle } from "lucide-react";
 import { Outlet, NavLink, useNavigate } from "react-router";
 import { useAuth } from "../auth/AuthContext";
 import { useState } from "react";
-import logoCentro from "../assets/CLogo.png";
+import { LogoNova } from "../components/LogoNova";
 
 export function AppLayout() {
   const { user, logout } = useAuth();
@@ -33,19 +33,7 @@ export function AppLayout() {
             ☰
           </button>
           {/* Aqui va el logo */}
-          <img 
-            src={logoCentro} 
-            alt="Logo Centro Lenguas" 
-            className="h-12 w-auto object-contain"
-          />
-          <div>
-            <h1 className="sb-wordmark text-base md:text-lg text-[var(--champagne)] leading-tight">
-              Spelling Bee
-            </h1>
-            <p className="text-xs md:text-sm text-[var(--gold)] tracking-widest uppercase font-bold">
-              Centro de Lenguas
-            </p>
-          </div>
+          <LogoNova size="md"/>
         </div>
 
         <div className="flex items-center gap-4">

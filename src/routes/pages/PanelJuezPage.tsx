@@ -6,6 +6,7 @@ import { evaluacionApi } from "../../api/evaluacion";
 import { CRITERIOS } from "../../types";
 import { reproducirPalabra } from "../../utils/audio";
 import { historialApi } from "../../api/historial";
+import { LogoNova } from "../../components/LogoNova";
 
 export function PanelJuezPage() {
   const { user, logout } = useAuth();
@@ -67,11 +68,14 @@ export function PanelJuezPage() {
     }
   });
 
-  if (isLoading) return <div className="p-6 sb-mono text-center">Conectando con la mesa de control...</div>;
-
   if (!estado?.participante_actual_id) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center p-6 text-center">
+      <div className="min-h-screen flex flex-col items-center justify-center p-6 text-center bg-[var(--lacquer)]">
+        {/* LOGO INSTITUCIONAL AGREGADO AQUÍ */}
+        <div className="mb-12">
+          <LogoNova size="lg" vertical={true} />
+        </div>
+        
         <h1 className="sb-display text-3xl sb-champagne mb-2">Esperando Turno</h1>
         <p className="text-[var(--muted)] mb-6">El organizador aún no ha iniciado la participación.</p>
         <button onClick={logout} className="sb-btn sb-btn-secondary">Salir</button>

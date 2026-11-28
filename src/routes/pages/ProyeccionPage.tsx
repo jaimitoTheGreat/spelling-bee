@@ -3,6 +3,7 @@ import { evaluacionApi } from "../../api/evaluacion";
 import { reproducirPalabra } from "../../utils/audio";
 import { useState, useEffect, useRef } from "react";
 import { VolumeX, Mic, Volume2 } from "lucide-react";
+import { LogoNova } from "../../components/LogoNova";
 
 export function ProyeccionPage() {
   const { data: estado } = useQuery({
@@ -48,8 +49,15 @@ export function ProyeccionPage() {
 
   if (!estado?.participante_actual_id) {
     return (
-      <div className="flex h-screen items-center justify-center bg-[var(--lacquer)]">
-        <h1 className="sb-display text-5xl sb-champagne animate-pulse">Preparando siguiente turno...</h1>
+      <div className="flex h-screen flex-col items-center justify-center bg-[var(--lacquer)] p-8 relative" onClick={desbloquearAudio}>
+        {/* LOGO EN LA ESQUINA SUPERIOR IZQUIERDA */}
+        <div className="absolute top-8 left-8">
+          <LogoNova size="lg" />
+        </div>
+        
+        <h1 className="sb-display text-5xl md:text-7xl sb-champagne animate-pulse text-center">
+          Preparando siguiente turno...
+        </h1>
       </div>
     );
   }
@@ -57,7 +65,7 @@ export function ProyeccionPage() {
   return (
     <div className="flex h-screen flex-col bg-[var(--lacquer)] p-8" onClick={desbloquearAudio}>
       <div className="flex justify-between items-start">
-        <h1 className="sb-display text-3xl md:text-4xl lg:text-5xl sb-champagne">Spelling Bee <span className="sb-gold">Nova</span></h1>
+        <LogoNova size="xl" vertical={false}/>
         <div className="sb-chip sb-chip-patina text-sm md:text-base">Ronda {estado.ronda_actual}</div>
       </div>
 

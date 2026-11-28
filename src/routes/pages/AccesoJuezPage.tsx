@@ -4,6 +4,7 @@ import { useNavigate, Link } from "react-router";
 import { accesoJuezSchema, type AccesoJuezForm } from "../../schemas/auth";
 import { useAuth } from "../../auth/AuthContext";
 import { useState } from "react";
+import { LogoNova } from "../../components/LogoNova";
 
 export function AccesoJuezPage() {
   const { accesoJuez } = useAuth();
@@ -27,11 +28,17 @@ export function AccesoJuezPage() {
   return (
     <div className="flex min-h-screen flex-col items-center justify-center p-6 bg-[var(--lacquer)]">
       <div className="w-full max-w-md space-y-6">
-        <div className="text-center">
-          <h1 className="sb-display text-4xl text-[var(--champagne)]">Acceso Juez</h1>
-          <p className="sb-mono text-[var(--faint)] mt-2">Ingresa tu código único</p>
+        <div className="mb-8">
+          <LogoNova size="lg" vertical={true}/>
         </div>
-
+        <div className="text-center">
+          <h1 className="sb-display text-3xl text-[var(--champagne)]">
+            Acceso Juez
+            <p className="sb-display text-3xl text-[var(--faint)] mt-2">
+              Ingresa tu codigo unico
+            </p>
+          </h1>
+        </div>
         <form onSubmit={handleSubmit(onSubmit)} className="sb-panel space-y-4 p-6">
           <div>
             <input
