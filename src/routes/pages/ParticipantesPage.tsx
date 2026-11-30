@@ -83,12 +83,12 @@ export function ParticipantesPage() {
 
   return (
     <div className="space-y-6">
-      <div>
+      <div className="animate-slide-down">
         <h1 className="sb-display text-3xl sb-champagne">Participantes</h1>
         <p className="sb-mono sb-faint mt-1">Gestión de alumnos registrados</p>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 animate-slide-up delay-100 opacity-0">
         {[
           { label: "Total", value: metricas?.total, color: "var(--champagne)" },
           { label: "Activos", value: metricas?.activos, color: "var(--patina)" },
@@ -102,7 +102,7 @@ export function ParticipantesPage() {
         ))}
       </div>
 
-      <div className="sb-panel p-6">
+      <div className="sb-panel p-6 animate-slide-up delay-200 opacity-0">
         <h2 className="text-lg font-semibold sb-champagne mb-4">Registrar Participante</h2>
         <form onSubmit={handleSubmit(onSubmit)} className="grid grid-cols-1 md:grid-cols-12 gap-3 w-full">
           <div className="md:col-span-4">
@@ -124,7 +124,7 @@ export function ParticipantesPage() {
         </form>
       </div>
 
-      <div className="sb-panel"> {/* Contenedor blanco para la tabla y filtros */}
+      <div className="sb-panel animate-slide-up delay-300 opacity-0"> {/* Contenedor blanco para la tabla y filtros */}
         <div className="p-4 border-b border-[var(--rule)] grid grid-cols-1 md:grid-cols-12 gap-3">
           <div className="md:col-span-6">
             <input type="text" placeholder="Buscar por nombre..." className="sb-input w-full" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />

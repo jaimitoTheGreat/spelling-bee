@@ -5,7 +5,8 @@ import { useState, useEffect, useRef } from "react";
 import { VolumeX, Mic, Volume2, Trophy, XCircle } from "lucide-react";
 import { LogoNova } from "../../components/LogoNova";
 import { supabase } from "../../lib/supabase";
-import {  } from "../../components/ProyeccionMuerteSubita";
+import { ProyeccionMuerteSubita } from "../../components/ProyeccionMuerteSubita";
+import { juecesApi } from "../../api/jueces";
 
 export function ProyeccionPage() {
   const { data: estado } = useQuery({
@@ -13,6 +14,23 @@ export function ProyeccionPage() {
     queryFn: evaluacionApi.obtenerEstado,
     refetchInterval: 1000,
   });
+
+  // 🔴 AQUÍ ESTÁN LAS CONSULTAS QUE FALTABAN 🔴
+  const { data: votosTurno } = useQuery({
+    queryKey: ["votos-turno", estado?.palabra_actual_id],
+    queryFn: () => evaluacionApi.obtenerVotosTurno(estado!.palabra_actual_id!),
+    enabled: !!estado?.palabra_actual_id,
+    refetchInterval: 1000, 
+  });
+
+  const { data: jueces } = useQuery({
+    queryKey: ["jueces-activos"],
+    queryFn: juecesApi.listar,
+  });
+
+  const votosRecibidos = votosTurno?.length || 0;
+  const totalJueces = jueces?.filter(j => j.estado === 'activo').length || 0;
+  // 🔴 FIN DE LAS CONSULTAS 🔴
 
   const [countdown, setCountdown] = useState<number | null>(null);
   const [audioDesbloqueado, setAudioDesbloqueado] = useState(false);
@@ -49,7 +67,7 @@ export function ProyeccionPage() {
     }
   }, [countdown, estado?.palabra]);
 
-    // --- NUEVA VISTA DE SECUENCIA DE RESULTADOS ---
+  // --- VISTA 1: SECUENCIA DE RESULTADOS (ELIMINADOS / GANADORES) ---
   if (estado?.mostrando_resultados) {
     const nombreActual = estado.secuencia_resultados[estado.indice_secuencia];
     const esRondaFinal = estado.ronda_actual === 3;
@@ -59,7 +77,6 @@ export function ProyeccionPage() {
       if (estado.indice_secuencia < estado.secuencia_resultados.length - 1) {
         await supabase.from("estado_concurso").update({ indice_secuencia: estado.indice_secuencia + 1 }).eq("id", 1);
       } else {
-        // Terminar secuencia
         await supabase.from("estado_concurso").update({ mostrando_resultados: false }).eq("id", 1);
       }
     };
@@ -106,14 +123,25 @@ export function ProyeccionPage() {
     );
   }
 
+  // --- VISTA 2: MUERTE SÚBITA (El nuevo diseño oscuro) ---
+  // Movido aquí arriba para que se muestre en cuanto inicia el turno de desempate
+  if (estado?.tipo_ronda === 'muerte_subita' && estado?.participante_actual_id) {
+    return (
+      <ProyeccionMuerteSubita
+        estado={estado as any}
+        votosRecibidos={votosRecibidos}
+        totalJueces={totalJueces}
+      />
+    );
+  }
+
+  // --- VISTA 3: ESPERANDO TURNO ---
   if (!estado?.participante_actual_id) {
     return (
       <div className="flex h-screen flex-col items-center justify-center bg-[var(--lacquer)] p-8 relative" onClick={desbloquearAudio}>
-        {/* LOGO EN LA ESQUINA SUPERIOR IZQUIERDA */}
         <div className="absolute top-8 left-8">
           <LogoNova size="lg" />
         </div>
-        
         <h1 className="sb-display text-5xl md:text-7xl sb-champagne animate-pulse text-center">
           Preparando siguiente turno...
         </h1>
@@ -121,6 +149,7 @@ export function ProyeccionPage() {
     );
   }
 
+  // --- VISTA 4: TURNO NORMAL (Fácil, Media, Difícil) ---
   return (
     <div className="flex h-screen flex-col bg-[var(--lacquer)] p-8" onClick={desbloquearAudio}>
       <div className="flex justify-between items-start">

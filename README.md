@@ -133,3 +133,12 @@ Se realizó un simulacro exitoso con un servidor local (`npm run dev -- --host`)
 - **Computadora:** Interfaz fluida, menú lateral fijo, tablas con scroll independiente.
 - **Tablet / Celular:** El menú lateral se transforma en un menú "hamburguesa" (drawer). Los botones de la rúbrica del juez (0-3) se apilan en formato de cuadrícula para facilitar el toque con el dedo.
 - **Proyector:** La vista de proyección pública escala dinámicamente (`text-9xl`) para que el nombre del alumno y los avisos sean legibles desde el fondo del auditorio.
+
+## Checklist de Aceptación (Sprint V-1)
+- [x] **PT-31**: Institución registrada y editable en participantes.
+- [x] **PT-32**: Torneo configurado en 3 rondas fijas (Fácil, Media, Difícil) con bloqueo inicial.
+- [x] **PT-33**: Orden de participación aleatorio y palabras sorteadas por nivel de ronda.
+- [x] **PT-34**: Cálculo del corte de 1/3, Top 3 y activación selectiva de Muerte Súbita solo para empatados.
+- [x] **PT-35**: Proyección uno por uno de eliminados y Top 3 final.
+- [x] **PT-36**: Logo institucional "Spelling Bee - Centro de Lenguas" visible en todas las vistas, tamaño de tipografía ampliado en paneles.
+- [x] **PT-37**: Pantalla de Muerte Súbita rediseñada con estilo oscuro (Barlow Condensed) y temporizador.

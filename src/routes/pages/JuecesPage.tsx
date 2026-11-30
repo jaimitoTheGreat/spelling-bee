@@ -45,7 +45,7 @@ export function JuecesPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-between items-end">
+      <div className="flex justify-between items-end animate-slide-down">
         <div>
           <h1 className="sb-display text-3xl sb-champagne">Gestión de Jueces</h1>
           <p className="sb-mono sb-faint mt-1">Jueces activos: {activos} / 5</p>
@@ -53,7 +53,7 @@ export function JuecesPage() {
       </div>
 
       {/* Formulario de creación */}
-      <div className="sb-panel p-6">
+      <div className="sb-panel p-6 animate-slide-up delay-100 opacity-0">
         <h2 className="text-lg font-semibold sb-champagne mb-4">Añadir nuevo juez</h2>
         <form onSubmit={handleSubmit(onSubmit)} className="flex gap-4 items-start">
           <div className="flex-1">
@@ -101,7 +101,7 @@ export function JuecesPage() {
       )}
 
       {/* Tabla de jueces */}
-      <div className="sb-panel">
+      <div className="sb-panel animate-slide-up delay-200 opacity-0">
         <table className="w-full text-left text-sm">
           <thead className="border-b border-[var(--rule)]">
             <tr>

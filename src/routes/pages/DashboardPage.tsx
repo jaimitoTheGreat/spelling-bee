@@ -80,18 +80,28 @@ export function DashboardPage() {
 
   const procesarCorteMutation = useMutation({
     mutationFn: async () => {
-      const { error } = await supabase.rpc("procesar_corte_ronda");
+      // Ejecutamos el RPC (ya no usamos generarSecuenciaResultados aquí directamente)
+      const { data, error } = await supabase.rpc("procesar_corte_ronda");
       if (error) throw new Error(error.message);
-      await evaluacionApi.generarSecuenciaResultados(estado?.ronda_actual || 1);
+      
+      // Si el RPC dice que NO hay empate, generamos la secuencia de proyección
+      if (data?.avanza) {
+         await evaluacionApi.generarSecuenciaResultados(estado?.ronda_actual || 1);
+      }
+      return data;
     },
-    onSuccess: () => {
+    onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["estado-concurso"] });
-      queryClient.invalidateQueries({ queryKey: ["participantes"] });
+      queryClient.invalidateQueries({ queryKey: ["empatados"] });
       queryClient.invalidateQueries({ queryKey: ["clasificacion"] });
-      alert("Ronda procesada. Ve a la pantalla de proyección para ver los resultados.");
+      
+      if (data?.empate) {
+        alert("Se ha detectado un empate en el límite. Se ha activado la Muerte Súbita. Revisa el panel izquierdo para iniciar los turnos de desempate.");
+      } else {
+        alert("Ronda procesada. Ve a la pantalla de proyección para ver los resultados.");
+      }
     },
   });
-
   if (isLoading) return <div className="p-6 sb-mono">Cargando...</div>;
 
   const juecesActivos = jueces?.filter(j => j.estado === "activo") || [];
@@ -126,7 +136,7 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-6 pb-20">
-      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-end gap-4">
+      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-end gap-4 animate-slide-down">
         <div>
           <h1 className="sb-display text-3xl sb-champagne">Control de Turnos</h1>
           <p className="sb-mono sb-faint mt-1">Panel General en Tiempo Real</p>
@@ -141,7 +151,7 @@ export function DashboardPage() {
       <div className="grid gap-6 xl:grid-cols-2">
         
         {/* COLUMNA IZQUIERDA */}
-        <div className="space-y-6">
+        <div className="space-y-6 animate-slide-up delay-100 opacity-0">
           <div className="sb-panel p-6 space-y-4">
             
             {!estado?.total_rondas ? (
@@ -260,7 +270,7 @@ export function DashboardPage() {
         </div>
 
         {/* COLUMNA DERECHA */}
-        <div className="space-y-6">
+        <div className="space-y-6 animate-slide-up delay-200 opacity-0">
           <div className="sb-panel p-6 flex flex-col items-center justify-center min-h-[200px]">
              <h2 className="text-lg font-semibold sb-champagne mb-4">Resultados del Turno</h2>
              {votosRecibidos > 0 ? (

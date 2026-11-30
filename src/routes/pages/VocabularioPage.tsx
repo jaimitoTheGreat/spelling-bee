@@ -77,11 +77,11 @@ export function VocabularioPage() {
   const totalPages = lista?.total ? Math.ceil(lista.total / LIMIT) : 1;
   
   // AQUÍ ESTÁN LOS NUEVOS NIVELES
-  const NIVELES: NivelDificultad[] = ["Fácil", "Medio", "Difícil", "Extremo", "Muerte Súbita"];
+  const NIVELES: NivelDificultad[] = ["Fácil", "Medio", "Difícil"];
 
   return (
     <div className="space-y-6 relative">
-      <div className="flex justify-between items-end">
+      <div className="flex justify-between items-end animate-slide-down">
         <div>
           <h1 className="sb-display text-3xl sb-champagne">Banco de Vocabulario</h1>
           <p className="sb-mono sb-faint mt-1">Gestión de palabras y fonética</p>
@@ -89,13 +89,13 @@ export function VocabularioPage() {
         <button onClick={() => setModalImportar(true)} className="sb-btn sb-btn-secondary">Importar Archivo</button>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 animate-slide-up delay-100 opacity-0">
         <div className="sb-panel p-4"><p className="sb-mono sb-faint">Total Palabras</p><p className="text-3xl font-bold text-[var(--champagne)]">{metricas?.total ?? "-"}</p></div>
         <div className="sb-panel p-4"><p className="sb-mono sb-faint">Utilizadas</p><p className="text-3xl font-bold text-[var(--patina)]">{metricas?.usadas ?? "-"}</p></div>
         <div className="sb-panel p-4"><p className="sb-mono sb-faint">Sin Utilizar</p><p className="text-3xl font-bold text-[var(--gold)]">{metricas?.sinUsar ?? "-"}</p></div>
       </div>
 
-      <div className="sb-panel p-6">
+      <div className="sb-panel p-6 animate-slide-up delay-200 opacity-0">
         <h2 className="text-lg font-semibold sb-champagne mb-4">Agregar Palabra Manual</h2>
                   <form onSubmit={handleSubmit(d => crearMutation.mutate(d))} className="grid grid-cols-1 md:grid-cols-12 gap-3 w-full">
           <div className="md:col-span-4">
@@ -115,7 +115,7 @@ export function VocabularioPage() {
         </form>
       </div>
 
-      <div className="sb-panel">
+      <div className="sb-panel animate-slide-up delay-300 opacity-0">
                 <div className="p-4 border-b border-[var(--rule)] grid grid-cols-1 md:grid-cols-12 gap-3">
           <div className="md:col-span-8">
             <input type="text" placeholder="Buscar palabra..." className="sb-input w-full" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />

@@ -1,4 +1,4 @@
-import { Lock, CheckCircle, Volume2, Check } from "lucide-react";
+import { Lock, CheckCircle, Volume2, Check, LogOut, User, GraduationCap } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useAuth } from "../../auth/AuthContext";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -29,7 +29,6 @@ export function PanelJuezPage() {
     enabled: !!user?.id && !!estado?.participante_actual_id,
   });
 
-  // 1. Cuando cambia el participante, reseteamos todo
   useEffect(() => {
     setPuntos({});
     setEditando(false);
@@ -37,7 +36,6 @@ export function PanelJuezPage() {
     setCargadoInicial(false);
   }, [estado?.participante_actual_id]);
 
-  // 2. Solo cargamos el voto de la BD la primera vez, para no sobrescribir los clics
   useEffect(() => {
     if (miVoto && miVoto.criterios && !cargadoInicial) {
       const criteriosParseados: Record<string, number> = {};
@@ -68,107 +66,136 @@ export function PanelJuezPage() {
     }
   });
 
-  if (isLoading){
-    return <div className="p-6 sb-mono text-center min-h-screen flex items-center justify-center">
-      Conectando con la mesa de control...
-    </div>
-  }
-  if (!estado?.participante_actual_id) {
+  if (isLoading) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center p-6 text-center bg-[var(--lacquer)]">
-        {/* LOGO INSTITUCIONAL AGREGADO AQUÍ */}
-        <div className="mb-12">
-          <LogoNova size="lg" vertical={true} />
-        </div>
-        
-        <h1 className="sb-display text-3xl sb-champagne mb-2">Esperando Turno</h1>
-        <p className="text-[var(--muted)] mb-6">El organizador aún no ha iniciado la participación.</p>
-        <button onClick={logout} className="sb-btn sb-btn-secondary">Salir</button>
+      <div className="min-h-screen flex items-center justify-center bg-[var(--lacquer)]">
+        <p className="sb-display text-2xl sb-champagne animate-pulse">Conectando con la mesa de control...</p>
       </div>
     );
   }
 
+  // --- VISTA DE ESPERA ---
+  if (!estado?.participante_actual_id) {
+    return (
+      <div className="min-h-screen bg-[var(--lacquer)] flex flex-col">
+        <header className="bg-[var(--raised)] border-b border-[var(--rule)] p-4 flex justify-between items-center shadow-sm">
+          <LogoNova size="md" />
+          <button onClick={logout} className="sb-btn sb-btn-secondary sb-btn-sm flex items-center gap-2">
+            <LogOut size={16} /> Salir
+          </button>
+        </header>
+        <div className="flex-1 flex flex-col items-center justify-center p-6 text-center">
+          <div className="sb-panel p-12 max-w-2xl w-full">
+            <GraduationCap size={80} className="mx-auto text-[var(--faint)] mb-6 opacity-50" />
+            <h1 className="sb-display text-4xl sb-champagne mb-2">Esperando Turno</h1>
+            <p className="text-lg text-[var(--muted)]">El organizador aún no ha iniciado la participación del siguiente alumno.</p>
+            <div className="mt-8 flex justify-center">
+              <span className="sb-chip sb-chip-patina animate-pulse">En espera de instrucciones...</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // --- VISTA DE EVALUACIÓN ACTIVA ---
   const abierta = estado.votacion_abierta;
   const votado = miVoto?.enviado && !editando;
   const totalSel = Object.values(puntos).reduce((a, b) => a + b, 0);
   const completa = CRITERIOS.every(([id]) => puntos[id] !== undefined);
 
   return (
-    <div className="min-h-screen bg-[var(--lacquer)] p-4 md:p-6 pb-24">
-      <header className="mb-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 max-w-4xl mx-auto">
-        <div>
-          <h1 className="sb-display text-2xl md:text-3xl text-[var(--champagne)]">Panel del Juez</h1>
-          <p className="sb-mono text-[var(--faint)] mt-1">Sesión de {user?.nombre}</p>
+    <div className="min-h-screen bg-[var(--lacquer)] flex flex-col">
+      {/* HEADER INSTITUCIONAL */}
+      <header className="bg-[var(--raised)] border-b border-[var(--rule)] p-4 flex justify-between items-center shadow-sm relative z-10">
+        <LogoNova size="md" />
+        <div className="flex items-center gap-4">
+          <div className="text-right hidden sm:block">
+            <p className="text-sm font-bold text-[var(--champagne)] flex items-center justify-end gap-2">
+              <User size={16} /> {user?.nombre}
+            </p>
+            <p className="text-xs text-[var(--gold)] font-mono uppercase tracking-widest">Juez Evaluador</p>
+          </div>
+          <button onClick={logout} className="sb-btn sb-btn-secondary sb-btn-sm flex items-center gap-2">
+            <LogOut size={16} /> Salir
+          </button>
         </div>
-        <button onClick={logout} className="sb-btn sb-btn-secondary sb-btn-sm w-full md:w-auto">Salir</button>
       </header>
 
-      <div className="mx-auto grid max-w-4xl gap-5 md:grid-cols-2">
-        {/* Tarjeta del Alumno */}
-        <div className="sb-panel space-y-4 p-5 md:p-6">
-          <div className="flex items-center gap-4">
-            <div className="flex h-14 w-14 items-center justify-center rounded-md text-xl font-bold" style={{ background: "var(--gold)", color: "var(--ink)" }}>
-              {estado.participante?.nombre.substring(0, 2).toUpperCase()}
+      {/* CONTENIDO PRINCIPAL EXPANDIDO */}
+      <main className="flex-1 p-4 md:p-8 max-w-[1400px] w-full mx-auto grid gap-6 md:grid-cols-2 items-stretch animate-fade-in">
+        
+        {/* COLUMNA IZQUIERDA: BANNER GIGANTE DEL ALUMNO */}
+        <div className="sb-panel flex flex-col justify-between p-6 md:p-8 animate-slide-up delay-100 opacity-0">
+          <div>
+            <p className="sb-mono text-[var(--faint)] mb-4">Participante en turno</p>
+            <div className="flex flex-col sm:flex-row items-center gap-6 mb-8">
+              <div className="flex h-32 w-32 items-center justify-center rounded-xl text-5xl font-black shrink-0" style={{ background: "var(--gold)", color: "var(--ink)" }}>
+                {estado.participante?.nombre.substring(0, 2).toUpperCase()}
+              </div>
+              <div className="text-center sm:text-left">
+                <h1 className="sb-display text-4xl md:text-5xl text-[var(--champagne)] leading-tight mb-2">
+                  {estado.participante?.nombre}
+                </h1>
+                <p className="text-lg text-[var(--muted)]">{estado.participante?.institucion}</p>
+                <span className="sb-chip sb-chip-gold mt-3 inline-block text-sm px-4 py-1">Nivel {estado.participante?.nivel_mcer}</span>
+              </div>
             </div>
-            <div>
-              <p className="text-lg font-semibold sb-champagne leading-tight">{estado.participante?.nombre}</p>
-              <p className="text-xs sb-muted mt-1">{estado.participante?.institucion}</p>
+
+            <div className="sb-inset p-6 md:p-8 relative rounded-xl border border-[var(--rule-gold)] bg-[var(--deep)]">
+              <p className="sb-mono text-[var(--faint)] mb-2">Palabra a deletrear</p>
+              <div className="flex flex-col sm:flex-row justify-between items-center gap-4">
+                <div className="text-center sm:text-left w-full">
+                  <p className="sb-display text-6xl md:text-7xl text-[var(--gold)] break-words">
+                    {estado.palabra?.palabra}
+                  </p>
+                  <p className="text-2xl font-mono text-[var(--champagne)] mt-3 opacity-70">
+                    {estado.palabra?.ipa}
+                  </p>
+                </div>
+                <button 
+                  onClick={() => reproducirPalabra(estado.palabra!.palabra, estado.palabra!.audio_url)} 
+                  className="sb-btn sb-btn-secondary flex items-center justify-center shrink-0 w-20 h-20 rounded-full" 
+                  title="Escuchar pronunciación"
+                >
+                  <Volume2 size={40} className="text-[var(--patina)]" />
+                </button>
+              </div>
             </div>
           </div>
 
-          <div className="sb-inset p-4 relative">
-            <p className="sb-mono sb-faint">Palabra a evaluar</p>
-            <div className="flex justify-between items-center mt-2">
-              <div>
-                <p className="sb-display text-4xl md:text-5xl sb-gold">{estado.palabra?.palabra}</p>
-                <p className="text-sm font-mono text-[var(--muted)] mt-1">{estado.palabra?.ipa}</p>
-              </div>
-              <button 
-                onClick={() => reproducirPalabra(estado.palabra!.palabra, estado.palabra!.audio_url)} 
-                className="sb-btn sb-btn-secondary !p-0 flex items-center justify-center shrink-0" 
-                style={{ width: '48px', height: '48px', borderRadius: '50%' }}
-                title="Escuchar pronunciación"
-              >
-                <Volume2 size={24} className="text-[var(--patina)]" />
-              </button>
-            </div>
+          {/* ESTADO DE LA VOTACIÓN */}
+          <div className={`mt-6 p-4 rounded-lg flex items-center justify-center gap-3 font-bold border ${!abierta ? 'bg-[var(--vermilion)]/10 border-[var(--vermilion)] text-[var(--vermilion)]' : 'bg-[var(--patina)]/10 border-[var(--patina)] text-[var(--patina)]'}`}>
+            {!abierta ? (
+              <><Lock size={24} /> El participante está deletreando. Votación bloqueada.</>
+            ) : (
+              <><CheckCircle size={24} /> Participación finalizada. Puedes emitir tu voto.</>
+            )}
           </div>
-          
-          {!abierta ? (
-            <p className="sb-inset p-3 text-xs text-[var(--vermilion)] flex items-center justify-center gap-2 font-semibold border border-[var(--vermilion)]/30 bg-[var(--vermilion)]/5 rounded">
-              <Lock size={16} /> El participante está deletreando. Votación bloqueada.
-            </p>
-          ) : (
-            <p className="sb-inset p-3 text-xs text-[var(--patina)] flex items-center justify-center gap-2 font-semibold border border-[var(--patina)]/30 bg-[var(--patina)]/5 rounded">
-              <CheckCircle size={16} /> Participación finalizada. Puedes emitir tu voto.
-            </p>
-          )}
         </div>
 
-        {/* Rúbrica */}
-        <div className="sb-panel space-y-5 p-5 md:p-6 flex flex-col justify-between">
-          <div>
-            <p className="sb-mono sb-faint mb-4">Rúbrica de evaluación · 0–3</p>
-            
+        {/* COLUMNA DERECHA: RÚBRICA TÁCTIL */}
+        <div className="sb-panel flex flex-col p-6 md:p-8 bg-[var(--raised)] animate-slide-up delay-200 opacity">
+          <div className="mb-6">
+            <h2 className="sb-display text-2xl text-[var(--champagne)]">Rúbrica de Evaluación</h2>
+            <p className="sb-mono text-[var(--faint)] mt-1">Asigna un valor de 0 a 3 por criterio</p>
+          </div>
+          
+          <div className="flex-1 space-y-6">
             {CRITERIOS.map(([id, nombre]) => (
-              <div key={id} className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-4">
-                <span className="text-sm sb-champagne font-medium">{nombre}</span>
-                <div className="flex gap-2 w-full sm:w-auto">
+              <div key={id} className="bg-[var(--deep)] p-4 rounded-xl border border-[var(--rule)]">
+                <span className="text-lg font-bold text-[var(--champagne)] block mb-4">{nombre}</span>
+                <div className="grid grid-cols-4 gap-3">
                   {[0, 1, 2, 3].map((p) => (
                     <button
                       key={p}
-                      className="sb-rubro flex-1 sm:flex-none"
-                      style={{
-                        background: Number(puntos[id]) === p ? "var(--gold)" : "var(--graphite)",
-                        color: Number(puntos[id]) === p ? "var(--ink)" : "var(--champagne)",
-                        borderColor: Number(puntos[id]) === p ? "var(--gold-rich)" : "var(--rule)",
-                        opacity: (!abierta || votado) ? 0.5 : 1
-                      }}
+                      className={`h-16 md:h-20 rounded-lg text-2xl font-black transition-all ${
+                        Number(puntos[id]) === p 
+                          ? "bg-[var(--gold)] text-[var(--ink)] shadow-lg scale-105 border-2 border-[var(--gold-rich)]" 
+                          : "bg-[var(--graphite)] text-[var(--champagne)] border border-[var(--rule)] hover:border-[var(--gold)] opacity-80"
+                      } disabled:opacity-30 disabled:cursor-not-allowed`}
                       disabled={!abierta || votado}
-                      onClick={() => {
-                        console.log(`Clic en ${id}: ${p}`);
-                        setPuntos((prev) => ({ ...prev, [id]: Number(p) }));
-                      }}
+                      onClick={() => setPuntos((prev) => ({ ...prev, [id]: Number(p) }))}
                     >
                       {p}
                     </button>
@@ -178,41 +205,38 @@ export function PanelJuezPage() {
             ))}
           </div>
 
-          <div>
-            <div className="flex items-center justify-between border-t pt-4 mb-4" style={{ borderColor: "var(--rule)" }}>
-              <span className="text-sm sb-muted font-semibold">Total del voto</span>
-              <span className="text-2xl font-bold sb-gold">{totalSel} / 9</span>
+          <div className="mt-8 pt-6 border-t border-[var(--rule)]">
+            <div className="flex items-center justify-between mb-6">
+              <span className="text-xl font-bold text-[var(--muted)]">Puntaje Total</span>
+              <span className="text-5xl font-black text-[var(--gold)]">{totalSel} <span className="text-2xl text-[var(--faint)]">/ 9</span></span>
             </div>
 
             {errorMsg && (
-              <p className="text-xs text-[var(--vermilion)] text-center mb-3">{errorMsg}</p>
-            )}
-
-            {!abierta && (
-              <p className="text-xs text-[var(--vermilion)] text-center mb-3 font-semibold">
-                Debes esperar a que el organizador habilite la votación.
-              </p>
+              <p className="text-sm text-[var(--vermilion)] font-bold text-center mb-4">{errorMsg}</p>
             )}
 
             {votado ? (
-              <div className="sb-inset flex items-center justify-between p-4 rounded-md" style={{ borderColor: "var(--patina)", background: "var(--patina)" + "10" }}>
-                <span className="text-sm font-bold sb-patina flex items-center gap-2">
-                  Voto enviado <Check size={16} />
+              <div className="bg-[var(--patina)]/10 border border-[var(--patina)] p-6 rounded-xl flex flex-col items-center justify-center gap-4">
+                <span className="text-xl font-bold text-[var(--patina)] flex items-center gap-2">
+                  <Check size={28} /> Voto Registrado
                 </span>
-                <button className="sb-link" onClick={() => setEditando(true)}>Editar voto</button>
+                <button className="sb-btn sb-btn-secondary w-full" onClick={() => setEditando(true)}>
+                  Corregir mi voto
+                </button>
               </div>
             ) : (
               <button
-                className="sb-btn sb-btn-primary w-full text-lg h-14"
+                className="sb-btn sb-btn-primary w-full text-2xl h-20 rounded-xl shadow-xl disabled:opacity-50 disabled:grayscale"
                 disabled={!abierta || !completa || enviarMutation.isPending}
                 onClick={() => enviarMutation.mutate()}
               >
-                {enviarMutation.isPending ? "Guardando..." : "Enviar voto"}
+                {enviarMutation.isPending ? "Guardando Voto..." : "ENVIAR VOTO OFICIAL"}
               </button>
             )}
           </div>
         </div>
-      </div>
+
+      </main>
     </div>
   );
 }
