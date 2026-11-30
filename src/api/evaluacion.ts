@@ -161,4 +161,49 @@ export const evaluacionApi = {
     const { error } = await supabase.rpc("procesar_corte_ronda");
     if (error) throw new Error(error.message);
   },
+
+  generarSecuenciaResultados: async (ronda: number) => {
+    // 1. Traer a TODOS los participantes con su puntaje total
+    const { data: clasificacion } = await supabase
+      .from("participantes")
+      .select(`*, evaluaciones (criterios)`)
+      .neq("estado", "desempate"); // Excluimos a los que van a muerte súbita
+
+    if (!clasificacion) return;
+
+    // 2. Calcular puntos y ordenar
+    const res = clasificacion.map((p) => {
+      const votos = p.evaluaciones || [];
+      const puntajeTotal = votos.reduce((acc: number, v: any) => 
+        acc + (v.criterios.deletreo || 0) + (v.criterios.pronunciacion || 0) + (v.criterios.fluidez || 0), 0);
+      return { participante: p, puntajeTotal };
+    }).sort((a, b) => b.puntajeTotal - a.puntajeTotal);
+
+    // 3. Definir el Top 3 y los Eliminados
+    let secuencia: string[] = [];
+
+    if (ronda === 3) {
+      // Ronda 3: Solo mostramos el Top 3 (del 3ro al 1ro para suspenso)
+      const top3 = res.slice(0, 3);
+      secuencia = [...top3].reverse().map(r => r.participante.nombre);
+    } else {
+      // Rondas 1 y 2: Mostramos primero a los eliminados
+      const pasan = ronda === 1 ? Math.ceil(res.length / 3) : 3;
+      const eliminados = res.slice(pasan).map(r => r.participante.nombre);
+      
+      // Los ordenamos alfabéticamente o al azar para que no sea predecible
+      secuencia = [...eliminados];
+    }
+
+    // 4. Guardar la secuencia en la BD y activar el modo "Mostrando Resultados"
+    const { error } = await supabase.from("estado_concurso").update({
+      secuencia_resultados: secuencia,
+      indice_secuencia: 0,
+      mostrando_resultados: true,
+      participante_actual_id: null, // Quitamos al alumno del turno
+      votacion_abierta: false
+    }).eq("id", 1);
+
+    if (error) throw new Error(error.message);
+  },
 };

@@ -2,8 +2,10 @@ import { useQuery } from "@tanstack/react-query";
 import { evaluacionApi } from "../../api/evaluacion";
 import { reproducirPalabra } from "../../utils/audio";
 import { useState, useEffect, useRef } from "react";
-import { VolumeX, Mic, Volume2 } from "lucide-react";
+import { VolumeX, Mic, Volume2, Trophy, XCircle } from "lucide-react";
 import { LogoNova } from "../../components/LogoNova";
+import { supabase } from "../../lib/supabase";
+import {  } from "../../components/ProyeccionMuerteSubita";
 
 export function ProyeccionPage() {
   const { data: estado } = useQuery({
@@ -46,6 +48,63 @@ export function ProyeccionPage() {
       }
     }
   }, [countdown, estado?.palabra]);
+
+    // --- NUEVA VISTA DE SECUENCIA DE RESULTADOS ---
+  if (estado?.mostrando_resultados) {
+    const nombreActual = estado.secuencia_resultados[estado.indice_secuencia];
+    const esRondaFinal = estado.ronda_actual === 3;
+    const esGanador = esRondaFinal; 
+
+    const avanzarSecuencia = async () => {
+      if (estado.indice_secuencia < estado.secuencia_resultados.length - 1) {
+        await supabase.from("estado_concurso").update({ indice_secuencia: estado.indice_secuencia + 1 }).eq("id", 1);
+      } else {
+        // Terminar secuencia
+        await supabase.from("estado_concurso").update({ mostrando_resultados: false }).eq("id", 1);
+      }
+    };
+
+    const retrocederSecuencia = async () => {
+      if (estado.indice_secuencia > 0) {
+        await supabase.from("estado_concurso").update({ indice_secuencia: estado.indice_secuencia - 1 }).eq("id", 1);
+      }
+    };
+
+    return (
+      <div className="flex h-screen flex-col bg-[var(--lacquer)] p-8 items-center justify-center text-center">
+        <div className="absolute top-8 left-8"><LogoNova size="md" /></div>
+        
+        <h1 className="sb-display text-4xl md:text-6xl text-[var(--champagne)] mb-16">
+          {esRondaFinal ? "Top 3 Ganadores" : `Resultados Ronda ${estado.ronda_actual}`}
+        </h1>
+
+        <div className="mb-12 animate-in fade-in zoom-in duration-500">
+          {esGanador ? (
+            <Trophy size={120} className="text-[var(--gold)] mx-auto mb-6" />
+          ) : (
+            <XCircle size={120} className="text-[var(--vermilion)] mx-auto mb-6" />
+          )}
+          
+          <p className="text-3xl md:text-5xl text-[var(--muted)] font-semibold mb-4">
+            {esGanador ? "¡Clasificado!" : "Eliminado"}
+          </p>
+          
+          <h2 className="sb-display text-7xl md:text-9xl sb-champagne">
+            {nombreActual}
+          </h2>
+        </div>
+
+        <div className="flex gap-4 mt-auto">
+          <button onClick={retrocederSecuencia} disabled={estado.indice_secuencia === 0} className="sb-btn sb-btn-secondary text-xl px-8 py-4">
+            Anterior
+          </button>
+          <button onClick={avanzarSecuencia} className="sb-btn sb-btn-primary text-xl px-12 py-4">
+            {estado.indice_secuencia < estado.secuencia_resultados.length - 1 ? "Siguiente →" : "Finalizar"}
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   if (!estado?.participante_actual_id) {
     return (

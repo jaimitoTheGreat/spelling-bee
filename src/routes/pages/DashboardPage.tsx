@@ -1,4 +1,4 @@
-import { MonitorPlay, Skull, Play, Square, RotateCcw, Volume2, Download, AlertTriangle, CheckCircle2, Lock, ArrowRight, Settings, ShieldAlert } from "lucide-react";
+import { MonitorPlay, Play, Square, RotateCcw, Volume2, Download, AlertTriangle, CheckCircle2, Lock, ArrowRight, Settings, ShieldAlert, Rocket } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { evaluacionApi } from "../../api/evaluacion";
 import { participantesApi } from "../../api/participantes";
@@ -7,6 +7,7 @@ import { resultadosApi } from "../../api/resultados";
 import { HistorialActividad } from "../../components/HistorialActividad";
 import { reproducirPalabra } from "../../utils/audio";
 import { useState } from "react";
+import { supabase } from "../../lib/supabase";
 
 export function DashboardPage() {
   const queryClient = useQueryClient();
@@ -78,12 +79,16 @@ export function DashboardPage() {
   });
 
   const procesarCorteMutation = useMutation({
-    mutationFn: evaluacionApi.procesarCorte,
+    mutationFn: async () => {
+      const { error } = await supabase.rpc("procesar_corte_ronda");
+      if (error) throw new Error(error.message);
+      await evaluacionApi.generarSecuenciaResultados(estado?.ronda_actual || 1);
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["estado-concurso"] });
       queryClient.invalidateQueries({ queryKey: ["participantes"] });
       queryClient.invalidateQueries({ queryKey: ["clasificacion"] });
-      alert("Ronda procesada. Revisa la tabla de clasificación.");
+      alert("Ronda procesada. Ve a la pantalla de proyección para ver los resultados.");
     },
   });
 
@@ -149,9 +154,13 @@ export function DashboardPage() {
                 <button
                   onClick={() => configurarRondasMutation.mutate()}
                   disabled={configurarRondasMutation.isPending}
-                  className="sb-btn sb-btn-primary text-xl px-12 py-4 mt-4"
+                  className="sb-btn sb-btn-primary text-xl px-12 py-4 mt-4 flex items-center justify-center gap-2 mx-auto"
                 >
-                  {configurarRondasMutation.isPending ? "Iniciando..." : "🚀 Iniciar Torneo Oficial"}
+                  {configurarRondasMutation.isPending ? (
+                    "Iniciando..."
+                  ) : (
+                    <><Rocket size={24} /> Iniciar Torneo Oficial</>
+                  )}
                 </button>
               </div>
             ) : enEspera ? (
