@@ -1,8 +1,7 @@
-import { MonitorPlay, Skull, Play, Square, RotateCcw, Volume2, Download, AlertTriangle, CheckCircle2, Lock, ArrowRight, Settings } from "lucide-react";
+import { MonitorPlay, Skull, Play, Square, RotateCcw, Volume2, Download, AlertTriangle, CheckCircle2, Lock, ArrowRight, Settings, ShieldAlert } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { evaluacionApi } from "../../api/evaluacion";
 import { participantesApi } from "../../api/participantes";
-import { vocabularioApi } from "../../api/vocabulario";
 import { juecesApi } from "../../api/jueces";
 import { resultadosApi } from "../../api/resultados";
 import { HistorialActividad } from "../../components/HistorialActividad";
@@ -12,7 +11,6 @@ import { useState } from "react";
 export function DashboardPage() {
   const queryClient = useQueryClient();
   const [participanteSel, setParticipanteSel] = useState("");
-  const [palabraSel, setPalabraSel] = useState("");
 
   const { data: estado, isLoading } = useQuery({
     queryKey: ["estado-concurso"],
@@ -22,11 +20,6 @@ export function DashboardPage() {
   const { data: participantes } = useQuery({
     queryKey: ["participantes-ordenados"],
     queryFn: () => participantesApi.listar({ estado: "activo", page: 1, limit: 50 }),
-  });
-
-  const { data: palabras } = useQuery({
-    queryKey: ["vocabulario-sin-usar"],
-    queryFn: () => vocabularioApi.listar({ page: 1, limit: 50 }),
   });
 
   const { data: jueces } = useQuery({
@@ -69,11 +62,6 @@ export function DashboardPage() {
     },
   });
 
-  const cambiarRondaMutation = useMutation({
-    mutationFn: ({ ronda, tipo }: { ronda: number, tipo: "regular" | "muerte_subita" }) => evaluacionApi.cambiarRonda(ronda, tipo),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["estado-concurso"] }),
-  });
-
   const reiniciarMutation = useMutation({
     mutationFn: evaluacionApi.reiniciarTurno,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["estado-concurso"] }),
@@ -89,6 +77,16 @@ export function DashboardPage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["estado-concurso"] }),
   });
 
+  const procesarCorteMutation = useMutation({
+    mutationFn: evaluacionApi.procesarCorte,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["estado-concurso"] });
+      queryClient.invalidateQueries({ queryKey: ["participantes"] });
+      queryClient.invalidateQueries({ queryKey: ["clasificacion"] });
+      alert("Ronda procesada. Revisa la tabla de clasificación.");
+    },
+  });
+
   if (isLoading) return <div className="p-6 sb-mono">Cargando...</div>;
 
   const juecesActivos = jueces?.filter(j => j.estado === "activo") || [];
@@ -97,7 +95,6 @@ export function DashboardPage() {
   
   const enEspera = !estado?.participante_actual_id;
   const enTurno = estado?.participante_actual_id && !estado?.votacion_abierta;
-  const enMuerteSubita = estado?.tipo_ronda === "muerte_subita";
 
   const idsQueYaVotaron = votosTurno?.map(v => v.juez_id) || [];
   const juecesFaltantes = juecesActivos.filter(j => !idsQueYaVotaron.includes(j.id));
@@ -116,7 +113,7 @@ export function DashboardPage() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.setAttribute("download", `resultados_spelling_bee_${estado?.tipo_ronda}_${estado?.ronda_actual}.csv`);
+    link.setAttribute("download", `resultados_spelling_bee_ronda_${estado?.ronda_actual}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -124,7 +121,6 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-6 pb-20">
-      {/* HEADER RESPONSIVO */}
       <div className="flex flex-col lg:flex-row justify-between items-start lg:items-end gap-4">
         <div>
           <h1 className="sb-display text-3xl sb-champagne">Control de Turnos</h1>
@@ -132,14 +128,8 @@ export function DashboardPage() {
         </div>
         <div className="flex flex-wrap gap-2">
           <a href="/proyeccion" target="_blank" rel="noreferrer" className="sb-btn sb-btn-secondary sb-btn-sm flex-1 sm:flex-none">
-            <MonitorPlay size={16} className="mr-2"/>
-            Proyección
+            <MonitorPlay size={16} className="mr-2"/> Proyección
           </a>
-          <button className={`sb-btn ${estado?.tipo_ronda === 'regular' ? 'sb-btn-primary' : 'sb-btn-secondary'} sb-btn-sm flex-1 sm:flex-none`} onClick={() => cambiarRondaMutation.mutate({ ronda: estado?.ronda_actual || 1, tipo: "regular" })}>Ronda {estado?.ronda_actual || 1}</button>
-          <button className={`sb-btn ${enMuerteSubita ? 'sb-btn-primary' : 'sb-btn-secondary'} sb-btn-sm flex-1 sm:flex-none`} onClick={() => cambiarRondaMutation.mutate({ ronda: estado?.ronda_actual || 1, tipo: "muerte_subita" })}>
-            <Skull size={16} className="mr-2"/>
-            Muerte Súbita
-          </button>
         </div>
       </div>
 
@@ -147,17 +137,15 @@ export function DashboardPage() {
         
         {/* COLUMNA IZQUIERDA */}
         <div className="space-y-6">
-          <div className={`sb-panel p-6 space-y-4 transition-colors ${enMuerteSubita ? 'border-[var(--vermilion)] bg-[var(--vermilion)]/5' : ''}`}>
+          <div className="sb-panel p-6 space-y-4">
             
-            {/* 🔴 FASE 2: BLOQUEO DE RONDAS 🔴 */}
-                         {!estado?.total_rondas ? (
+            {!estado?.total_rondas ? (
               <div className="text-center space-y-6 py-6">
                 <Settings size={56} className="mx-auto text-[var(--gold)]" />
                 <h2 className="text-2xl font-bold sb-champagne">Confirmar Inicio del Torneo</h2>
                 <p className="text-sm text-[var(--muted)] max-w-md mx-auto">
-                  El torneo consta de 3 rondas (Fácil, Media, Difícil). Una vez confirmado, el orden de los participantes se asignará al azar y no podrás cambiarlo.
+                  El torneo consta de 3 rondas (Fácil, Media, Difícil). El orden de participación se asignará al azar.
                 </p>
-                
                 <button
                   onClick={() => configurarRondasMutation.mutate()}
                   disabled={configurarRondasMutation.isPending}
@@ -167,27 +155,39 @@ export function DashboardPage() {
                 </button>
               </div>
             ) : enEspera ? (
-              
-              // INICIAR TURNO NORMAL
               <div className="space-y-3">
                 <div className="flex justify-between items-center mb-2">
                   <h2 className="text-lg font-semibold sb-champagne flex items-center">
-                    <Play size={18} className="mr-2 text-[var(--gold)]"/>
-                    Iniciar Turno
+                    <Play size={18} className="mr-2 text-[var(--gold)]"/> Iniciar Turno
                   </h2>
-                  <span className="sb-chip sb-chip-patina font-bold">Ronda {estado.ronda_actual} de {estado.total_rondas}</span>
+                  <span className="sb-chip sb-chip-patina font-bold">Ronda {estado.ronda_actual} de 3</span>
                 </div>
+                
                 <select className="sb-input" value={participanteSel} onChange={e => setParticipanteSel(e.target.value)}>
                   <option value="">Selecciona participante...</option>
                   {participantes?.data.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
                 </select>
-                <button className="sb-btn sb-btn-primary w-full" disabled={!participanteSel || !palabraSel} onClick={() => iniciarMutation.mutate()}>
-                  <Play size={16} className="mr-2"/> Iniciar Turno y sortear palabra
-                </button>
+                
+                <div className="flex flex-col sm:flex-row gap-2 mt-2">
+                  <button className="sb-btn sb-btn-primary flex-1" disabled={!participanteSel} onClick={() => iniciarMutation.mutate()}>
+                    <Play size={16} className="mr-2"/> Iniciar Turno (Palabra al Azar)
+                  </button>
+                  
+                  <button 
+                    className="sb-btn sb-btn-secondary flex-1 text-[var(--vermilion)] border-[var(--vermilion)]"
+                    onClick={() => {
+                      if(confirm("¿Finalizar la ronda actual y calcular quiénes pasan? Esta acción no se puede deshacer.")) {
+                        procesarCorteMutation.mutate();
+                      }
+                    }}
+                    disabled={procesarCorteMutation.isPending}
+                  >
+                    <ShieldAlert size={16} className="mr-2"/> 
+                    {procesarCorteMutation.isPending ? "Calculando..." : "Finalizar Ronda"}
+                  </button>
+                </div>
               </div>
             ) : (
-              
-              // ALUMNO EN TURNO
               <div className="space-y-4">
                 <div className="sb-inset p-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                   <div>
@@ -199,8 +199,7 @@ export function DashboardPage() {
                     onClick={() => reproducirPalabra(estado!.palabra!.palabra, estado!.palabra!.audio_url)} 
                     className="sb-btn sb-btn-secondary sb-btn-sm w-full sm:w-auto"
                   >
-                    <Volume2 size={16} className="mr-2"/>
-                    Escuchar
+                    <Volume2 size={16} className="mr-2"/> Escuchar
                   </button>
                 </div>
 
@@ -269,11 +268,6 @@ export function DashboardPage() {
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-4">
               <h2 className="text-lg font-semibold sb-champagne">Clasificación</h2>
               <div className="flex flex-wrap gap-2 w-full sm:w-auto">
-                {hayEmpateLider && (
-                  <button className="sb-btn sb-btn-primary animate-pulse sb-btn-sm flex-1 sm:flex-none" onClick={() => cambiarRondaMutation.mutate({ ronda: (estado?.ronda_actual || 1) + 1, tipo: "muerte_subita" })}>
-                    <Skull size={16} className="mr-2"/> Desempate
-                  </button>
-                )}
                 <button onClick={exportarCSV} className="sb-btn sb-btn-secondary sb-btn-sm flex-1 sm:flex-none">
                   <Download size={16} className="mr-2"/> CSV
                 </button>

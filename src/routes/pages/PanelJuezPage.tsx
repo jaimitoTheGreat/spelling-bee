@@ -68,6 +68,11 @@ export function PanelJuezPage() {
     }
   });
 
+  if (isLoading){
+    return <div className="p-6 sb-mono text-center min-h-screen flex items-center justify-center">
+      Conectando con la mesa de control...
+    </div>
+  }
   if (!estado?.participante_actual_id) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center p-6 text-center bg-[var(--lacquer)]">

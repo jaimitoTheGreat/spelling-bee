@@ -131,12 +131,34 @@ export const evaluacionApi = {
   },
 
   configurarRondas: async () => {
-    // Fijamos 3 rondas obligatorias y reiniciamos el concurso
-    const { error } = await supabase.from("estado_concurso").update({ 
+    // 1. Configuramos las 3 rondas
+    const { error: errEstado } = await supabase.from("estado_concurso").update({ 
       total_rondas: 3, 
       ronda_actual: 1,
       tipo_ronda: "regular"
     }).eq("id", 1);
+    if (errEstado) throw new Error(errEstado.message);
+
+    // 2. Traemos a todos los participantes activos
+    const { data: participantes } = await supabase.from("participantes").select("id").eq("estado", "activo");
+    
+    if (participantes && participantes.length > 0) {
+      // 3. Mezclamos el arreglo (Algoritmo Fisher-Yates)
+      const mezclados = [...participantes];
+      for (let i = mezclados.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [mezclados[i], mezclados[j]] = [mezclados[j], mezclados[i]];
+      }
+
+      // 4. Actualizamos el orden en la base de datos
+      for (let i = 0; i < mezclados.length; i++) {
+        await supabase.from("participantes").update({ orden_participacion: i + 1 }).eq("id", mezclados[i].id);
+      }
+    }
+  },
+
+  procesarCorte: async () => {
+    const { error } = await supabase.rpc("procesar_corte_ronda");
     if (error) throw new Error(error.message);
   },
 };
