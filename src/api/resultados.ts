@@ -36,4 +36,25 @@ export const resultadosApi = {
 
     return resultados.sort((a, b) => b.puntajeTotal - a.puntajeTotal);
   },
+
+  obtenerGanador: async (torneoId: string): Promise<string | null> => {
+    const { data: torneo, error } = await supabase.from("torneos")
+      .select("estado")
+      .eq("id", torneoId)
+      .single();
+    if (error) throw new Error(error.message);
+    if (torneo.estado !== "finalizado") return null;
+
+    const resultados = await resultadosApi.obtenerTablaClasificacion(torneoId);
+    if (!resultados.length || resultados[0].puntajeTotal <= 0) return null;
+
+    if (resultados[1]?.puntajeTotal === resultados[0].puntajeTotal) {
+      const empatados = resultados
+        .filter((resultado) => resultado.puntajeTotal === resultados[0].puntajeTotal)
+        .map((resultado) => resultado.participante.nombre);
+      return `Empate: ${empatados.join(", ")}`;
+    }
+
+    return resultados[0].participante.nombre;
+  },
 };

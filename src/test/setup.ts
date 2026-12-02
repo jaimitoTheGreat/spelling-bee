@@ -1,26 +1,35 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
-import { afterEach, beforeAll, afterAll, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, afterAll, vi } from "vitest";
 import { server } from "./msw/server";
 
-afterEach(() => cleanup());
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
-afterEach(() => server.resetHandlers());
-afterAll(() => server.close());
+beforeEach(() => {
+  Object.defineProperty(window, "speechSynthesis", {
+    configurable: true,
+    value: {
+      speak: vi.fn(),
+      cancel: vi.fn(),
+    },
+  });
 
-// ⬇️ AGREGA ESTO PARA SIMULAR EL AUDIO DEL NAVEGADOR ⬇️
-Object.defineProperty(window, "speechSynthesis", {
-  value: {
-    speak: vi.fn(),
-    cancel: vi.fn(),
-  },
-  writable: true,
+  vi.stubGlobal("SpeechSynthesisUtterance", class {
+    text: string;
+    lang = "";
+    rate = 1;
+
+    constructor(text: string) {
+      this.text = text;
+    }
+  });
 });
 
-global.SpeechSynthesisUtterance = class {
-  text: string;
-  lang: string = "";
-  rate: number = 1;
-  constructor(text: string) { this.text = text; }
-} as any;
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+  server.resetHandlers();
+  vi.unstubAllGlobals();
+});
+
+afterAll(() => server.close());

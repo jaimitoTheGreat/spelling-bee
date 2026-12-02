@@ -1,10 +1,9 @@
 import { supabase } from "../lib/supabase";
-import type { Participante, NivelMCER, EstadoParticipante } from "../types";
+import type { Participante, EstadoParticipante } from "../types";
 
 export const participantesApi = {
   listar: async (torneoId: string, params: {
     search?: string;
-    nivel?: NivelMCER | "";
     estado?: EstadoParticipante | "";
     page: number;
     limit: number;
@@ -12,7 +11,6 @@ export const participantesApi = {
     let query = supabase.from("participantes").select("*", { count: "exact" }).eq("torneo_id", torneoId);
 
     if (params.search) query = query.ilike("nombre", `%${params.search}%`);
-    if (params.nivel) query = query.eq("nivel_mcer", params.nivel);
     if (params.estado) query = query.eq("estado", params.estado);
 
     const from = (params.page - 1) * params.limit;
@@ -39,7 +37,7 @@ export const participantesApi = {
     };
   },
 
-  crear: async (torneoId: string, participante: any) => {
+  crear: async (torneoId: string, participante: Pick<Participante, "nombre" | "institucion" | "nivel_academico">) => {
     // 1. Buscamos cuál es el número de orden más alto actualmente
     const { data: ultimo } = await supabase
       .from("participantes")
@@ -73,8 +71,46 @@ export const participantesApi = {
     if (e1 || e2) throw new Error("Error al actualizar el orden");
   },
 
-  actualizar: async (id: string, datos: { nombre: string; institucion: string; nivel_mcer: string }) => {
+  actualizar: async (id: string, datos: Pick<Participante, "nombre" | "institucion" | "nivel_academico">) => {
     const { error } = await supabase.from("participantes").update(datos).eq("id", id);
+    if (error) throw new Error(error.message);
+  },
+
+  obtenerRespaldoEliminacion: async (torneoId: string, participanteId: string) => {
+    const { data: participante, error } = await supabase.from("participantes")
+      .select("*")
+      .eq("id", participanteId)
+      .eq("torneo_id", torneoId)
+      .single();
+    if (error) throw new Error(error.message);
+
+    const { data: estado, error: errorEstado } = await supabase.from("estado_concurso")
+      .select("participante_actual_id")
+      .eq("torneo_id", torneoId)
+      .maybeSingle();
+    if (errorEstado) throw new Error(errorEstado.message);
+    if (estado?.participante_actual_id === participanteId) {
+      throw new Error("No se puede eliminar al participante que está en turno.");
+    }
+
+    const { data: evaluaciones, error: errorEvaluaciones } = await supabase.from("evaluaciones")
+      .select("id")
+      .eq("participante_id", participanteId)
+      .eq("torneo_id", torneoId)
+      .limit(1);
+    if (errorEvaluaciones) throw new Error(errorEvaluaciones.message);
+    if ((evaluaciones ?? []).length > 0) {
+      throw new Error("El participante tiene evaluaciones históricas. Actualiza su estado para conservar los resultados.");
+    }
+
+    return { participante };
+  },
+
+  eliminar: async (torneoId: string, participanteId: string): Promise<void> => {
+    const { error } = await supabase.rpc("eliminar_participante", {
+      p_torneo_id: torneoId,
+      p_participante_id: participanteId,
+    });
     if (error) throw new Error(error.message);
   },
   

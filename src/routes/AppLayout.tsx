@@ -3,7 +3,7 @@ import { useAuth } from "../auth/AuthContext";
 import { useTorneo } from "../context/ToneoContext";
 import { useState } from "react";
 import { LogoNova } from "../components/LogoNova";
-import { ArrowRightLeft, HelpCircle, Trophy } from "lucide-react";
+import { ArrowRightLeft, HelpCircle, MonitorPlay, Trophy } from "lucide-react";
 
 export function AppLayout() {
   const { user, logout } = useAuth();
@@ -31,6 +31,9 @@ export function AppLayout() {
           <button
             className="md:hidden p-2 text-[var(--champagne)]"
             onClick={() => setMenuAbierto(!menuAbierto)}
+            aria-label={menuAbierto ? "Cerrar menú de navegación" : "Abrir menú de navegación"}
+            aria-expanded={menuAbierto}
+            aria-controls="menu-principal"
           >
             ☰
           </button>
@@ -60,6 +63,7 @@ export function AppLayout() {
       <div className="flex flex-1 relative">
         {/* Menú Lateral */}
         <aside
+          id="menu-principal"
           className={`
             absolute md:static top-0 left-0 h-full w-64 bg-[var(--deep)] border-r border-[var(--rule)] p-4 z-10
             transition-transform duration-300 flex flex-col
@@ -100,6 +104,16 @@ export function AppLayout() {
                 <NavLink to="/vocabulario" className={linkClass} onClick={() => setMenuAbierto(false)}>
                   Vocabulario
                 </NavLink>
+                <a
+                  href="/proyeccion"
+                  target="_blank"
+                  rel="noreferrer"
+                  className={`${linkClass({ isActive: false })} flex items-center gap-2`}
+                  onClick={() => setMenuAbierto(false)}
+                >
+                  <MonitorPlay size={18} />
+                  Proyección de auditorio
+                </a>
               </>
             )}
 

@@ -3,21 +3,25 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "../../lib/supabase";
 import { useTorneo, type Torneo } from "../../context/ToneoContext";
 import { useNavigate } from "react-router";
-import { Trophy, Plus, Calendar, ChevronRight, Settings, LogOut } from "lucide-react";
+import { Trophy, Plus, Calendar, ChevronRight, Settings, LogOut, Trash2 } from "lucide-react";
 import { LogoNova } from "../../components/LogoNova";
 import { useAuth } from "../../auth/AuthContext";
+import { resultadosApi } from "../../api/resultados";
+import { torneosApi } from "../../api/torneos";
+import { descargarRespaldo } from "../../utils/backup";
 
 export function TorneosPage() {
   const { logout } = useAuth();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const { torneoActual, setTorneoActual } = useTorneo();
+  const { torneoActual, setTorneoActual, limpiarTorneo } = useTorneo();
   
   const [creando, setCreando] = useState(false);
   const [nuevoNombre, setNuevoNombre] = useState("");
   const [nuevoAnio, setNuevoAnio] = useState(new Date().getFullYear());
   const [modoAutomatizacion, setModoAutomatizacion] = useState<"automatico" | "semiautomatico" | "manual">("semiautomatico");
   const [reusarVocabulario, setReusarVocabulario] = useState(false);
+  const [torneoEliminando, setTorneoEliminando] = useState<string | null>(null);
 
   const { data: torneos, isLoading } = useQuery({
     queryKey: ["torneos"],
@@ -26,6 +30,21 @@ export function TorneosPage() {
       if (error) throw new Error(error.message);
       return data as Torneo[];
     },
+  });
+
+  const torneosFinalizados = torneos?.filter((torneo) => torneo.estado === "finalizado") ?? [];
+  const { data: ganadores, isError: errorGanadores } = useQuery({
+    queryKey: ["torneos-ganadores", torneosFinalizados.map((torneo) => torneo.id)],
+    queryFn: async () => {
+      const datos = await Promise.all(
+        torneosFinalizados.map(async (torneo) => [
+          torneo.id,
+          await resultadosApi.obtenerGanador(torneo.id),
+        ] as const)
+      );
+      return Object.fromEntries(datos) as Record<string, string | null>;
+    },
+    enabled: torneosFinalizados.length > 0,
   });
 
   const crearTorneoMutation = useMutation({
@@ -47,7 +66,10 @@ export function TorneosPage() {
       if (reusarVocabulario) {
         const { data: torneoAnterior } = await supabase.from("torneos").select("id").neq("id", nuevoTorneo.id).limit(1).single();
         if (torneoAnterior) {
-          const { data: palabrasAnteriores } = await supabase.from("vocabulario").select("palabra, ipa, nivel_mcer").eq("torneo_id", torneoAnterior.id);
+          const { data: palabrasAnteriores } = await supabase.from("vocabulario")
+            .select("palabra, ipa, nivel_mcer")
+            .eq("torneo_id", torneoAnterior.id)
+            .in("nivel_mcer", ["Fácil", "Media", "Difícil"]);
           if (palabrasAnteriores && palabrasAnteriores.length > 0) {
             const palabrasNuevas = palabrasAnteriores.map(p => ({ ...p, torneo_id: nuevoTorneo.id, usado: false }));
             await supabase.from("vocabulario").insert(palabrasNuevas);
@@ -66,6 +88,26 @@ export function TorneosPage() {
   const seleccionarTorneo = (torneo: Torneo) => {
     setTorneoActual(torneo);
     navigate("/dashboard");
+  };
+
+  const eliminarTorneo = async (torneo: Torneo) => {
+    if (!window.confirm(`¿Preparar respaldo completo y eliminar permanentemente "${torneo.nombre}"?`)) return;
+
+    setTorneoEliminando(torneo.id);
+    try {
+      const respaldo = await torneosApi.obtenerRespaldoEliminacion(torneo.id);
+      descargarRespaldo(`respaldo-torneo-${torneo.nombre}-${torneo.id}`, respaldo);
+      if (!window.confirm("Se descargó un respaldo con los datos del torneo, jueces, participantes, vocabulario, votos e historial. ¿Confirmas el borrado permanente?")) return;
+
+      await torneosApi.eliminar(torneo.id);
+      if (torneoActual?.id === torneo.id) limpiarTorneo();
+      await queryClient.invalidateQueries({ queryKey: ["torneos"] });
+      await queryClient.invalidateQueries({ queryKey: ["torneos-ganadores"] });
+    } catch (error) {
+      alert(error instanceof Error ? error.message : "No se pudo eliminar el torneo.");
+    } finally {
+      setTorneoEliminando(null);
+    }
   };
 
   return (
@@ -216,12 +258,33 @@ export function TorneosPage() {
                   <p className="text-sm font-bold text-[var(--patina)] mt-2 capitalize">
                     Modo: {t.modo_automatizacion}
                   </p>
+                  <p className="text-xs text-[var(--muted)] mt-3">
+                    Creado: {t.created_at ? new Date(t.created_at).toLocaleDateString() : "Fecha no disponible"}
+                  </p>
+                  <p className="text-sm text-[var(--champagne)] mt-2">
+                    Ganador: {t.estado !== "finalizado"
+                      ? "Torneo en curso"
+                      : errorGanadores
+                        ? "No se pudieron cargar resultados"
+                      : ganadores?.[t.id] === undefined
+                        ? "Consultando resultados..."
+                        : ganadores[t.id] ?? "Sin ganador registrado"}
+                  </p>
 
                   <div className="mt-auto w-full flex justify-end pt-4">
                     <span className="text-base font-bold text-[var(--gold)] flex items-center gap-1 group-hover:translate-x-1 transition-transform">
                       Administrar <ChevronRight size={20} />
                     </span>
                   </div>
+                </button>
+                <button
+                  onClick={() => void eliminarTorneo(t)}
+                  disabled={torneoEliminando === t.id}
+                  className="sb-link mt-3 flex items-center gap-2 text-[var(--vermilion)] disabled:opacity-50"
+                  title="Descarga un respaldo completo antes de eliminar"
+                >
+                  <Trash2 size={16} />
+                  {torneoEliminando === t.id ? "Eliminando..." : "Eliminar torneo"}
                 </button>
               </div>
             ))}

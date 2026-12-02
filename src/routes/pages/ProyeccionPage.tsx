@@ -2,10 +2,10 @@ import { useQuery } from "@tanstack/react-query";
 import { evaluacionApi } from "../../api/evaluacion";
 import { reproducirPalabra } from "../../utils/audio";
 import { useState, useEffect, useRef } from "react";
-import { VolumeX, Mic, Volume2, Trophy, XCircle } from "lucide-react";
+import { Mic, Volume2, XCircle, Medal } from "lucide-react";
 import { LogoNova } from "../../components/LogoNova";
 import { supabase } from "../../lib/supabase";
-import { ProyeccionMuerteSubita } from "../../components/ProyeccionMuerteSubita";
+import { ProyeccionMuerteSubita } from "../../components/ProyeccionMuerteSubita.tsx";
 import { juecesApi } from "../../api/jueces";
 import { useTorneo } from "../../context/ToneoContext";
 
@@ -35,9 +35,13 @@ export function ProyeccionPage() {
   const votosRecibidos = votosTurno?.length || 0;
   const totalJueces = jueces?.filter(j => j.estado === 'activo').length || 0;
 
-  const [countdown, setCountdown] = useState<number | null>(null);
   const [audioDesbloqueado, setAudioDesbloqueado] = useState(false);
-  const ultimoTurnoId = useRef<string | null>(null);
+  const [actualizandoSecuencia, setActualizandoSecuencia] = useState(false);
+  const turnoEnCurso = !!estado?.participante_actual_id && !estado.votacion_abierta;
+  const ultimoAudioTurno = useRef<string | null>(null);
+  const claveTurno = estado?.participante_actual_id && estado.palabra_actual_id
+    ? `${estado.participante_actual_id}:${estado.palabra_actual_id}:${estado.updated_at}`
+    : null;
 
   const desbloquearAudio = () => {
     if (!audioDesbloqueado) {
@@ -48,87 +52,135 @@ export function ProyeccionPage() {
   };
 
   useEffect(() => {
-    if (estado?.participante_actual_id && !estado.votacion_abierta) {
-      if (ultimoTurnoId.current !== estado.updated_at) {
-        setCountdown(5);
-        ultimoTurnoId.current = estado.updated_at;
-      }
-    } else {
-      setCountdown(null);
-    }
-  }, [estado?.participante_actual_id, estado?.votacion_abierta, estado?.updated_at]);
-
-  useEffect(() => {
-    if (countdown === null) return;
-    if (countdown > 0) {
-      const timer = setTimeout(() => setCountdown(countdown - 1), 1000);
-      return () => clearTimeout(timer);
-    } else if (countdown === 0) {
-      if (estado?.palabra) {
-        reproducirPalabra(estado.palabra.palabra, estado.palabra.audio_url);
-      }
-    }
-  }, [countdown, estado?.palabra]);
+    if (!turnoEnCurso || !claveTurno || !estado?.palabra || ultimoAudioTurno.current === claveTurno) return;
+    ultimoAudioTurno.current = claveTurno;
+    reproducirPalabra(estado.palabra.palabra, estado.palabra.audio_url);
+  }, [claveTurno, estado?.palabra, turnoEnCurso]);
 
   if (estado?.mostrando_resultados) {
     const nombreActual = estado.secuencia_resultados[estado.indice_secuencia];
     const esRondaFinal = estado.ronda_actual === 3;
-    const esGanador = esRondaFinal; 
+    const lugarTop3 = estado.secuencia_resultados.length - estado.indice_secuencia;
+    const tituloTop3 = lugarTop3 === 1 ? "¡Campeón!" : lugarTop3 === 2 ? "Segundo lugar" : "Tercer lugar";
 
     const avanzarSecuencia = async () => {
-      if (estado.indice_secuencia < estado.secuencia_resultados.length - 1) {
-        // CORREGIDO: .eq("torneo_id", ...)
-        await supabase.from("estado_concurso").update({ indice_secuencia: estado.indice_secuencia + 1 }).eq("torneo_id", torneoActual!.id);
-      } else {
-        await supabase.from("estado_concurso").update({ mostrando_resultados: false }).eq("torneo_id", torneoActual!.id);
+      if (!torneoActual || actualizandoSecuencia) return;
+      setActualizandoSecuencia(true);
+      try {
+        const actualizacion = estado.indice_secuencia < estado.secuencia_resultados.length - 1
+          ? { indice_secuencia: estado.indice_secuencia + 1 }
+          : { mostrando_resultados: false };
+        const { error } = await supabase.from("estado_concurso")
+          .update(actualizacion)
+          .eq("torneo_id", torneoActual.id);
+        if (error) throw new Error(error.message);
+      } catch (error) {
+        alert(error instanceof Error ? error.message : "No se pudo avanzar la proyección.");
+      } finally {
+        setActualizandoSecuencia(false);
       }
     };
 
     const retrocederSecuencia = async () => {
-      if (estado.indice_secuencia > 0) {
-        await supabase.from("estado_concurso").update({ indice_secuencia: estado.indice_secuencia - 1 }).eq("torneo_id", torneoActual!.id);
+      if (!torneoActual || actualizandoSecuencia || estado.indice_secuencia === 0) return;
+      setActualizandoSecuencia(true);
+      try {
+        const { error } = await supabase.from("estado_concurso")
+          .update({ indice_secuencia: estado.indice_secuencia - 1 })
+          .eq("torneo_id", torneoActual.id);
+        if (error) throw new Error(error.message);
+      } catch (error) {
+        alert(error instanceof Error ? error.message : "No se pudo retroceder la proyección.");
+      } finally {
+        setActualizandoSecuencia(false);
       }
     };
 
     return (
-      <div className="flex h-screen flex-col bg-[var(--lacquer)] p-8 items-center justify-center text-center animate-fade-in">
-        <div className="absolute top-8 left-8"><LogoNova size="md" /></div>
-        
-        <h1 className="sb-display text-4xl md:text-6xl text-[var(--champagne)] mb-16 animate-slide-down">
-          {esRondaFinal ? "Top 3 Ganadores" : `Resultados Ronda ${estado.ronda_actual}`}
-        </h1>
+      <div className="min-h-screen min-h-dvh bg-[var(--lacquer)] px-4 py-5 md:p-8 text-center animate-fade-in flex flex-col">
+        <header className="w-full max-w-7xl mx-auto flex justify-start">
+          <LogoNova size="md" />
+        </header>
 
-        <div className="mb-12 animate-scale-in">
-          {esGanador ? <Trophy size={120} className="text-[var(--gold)] mx-auto mb-6" /> : <XCircle size={120} className="text-[var(--vermilion)] mx-auto mb-6" />}
-          <p className="text-3xl md:text-5xl text-[var(--muted)] font-semibold mb-4">{esGanador ? "¡Clasificado!" : "Eliminado"}</p>
-          <h2 className="sb-display text-7xl md:text-9xl sb-champagne">{nombreActual}</h2>
-        </div>
+        <main className="flex-1 w-full flex flex-col items-center justify-center py-8">
+          <h1 className="sb-display text-3xl sm:text-4xl md:text-6xl text-[var(--champagne)] mb-8 md:mb-14 animate-slide-down">
+            {esRondaFinal ? "Top 3 Ganadores" : `Resultados Ronda ${estado.ronda_actual}`}
+          </h1>
 
-        <div className="flex gap-4 mt-auto">
-          <button onClick={retrocederSecuencia} disabled={estado.indice_secuencia === 0} className="sb-btn sb-btn-secondary text-xl px-8 py-4">Anterior</button>
-          <button onClick={avanzarSecuencia} className="sb-btn sb-btn-primary text-xl px-12 py-4">{estado.indice_secuencia < estado.secuencia_resultados.length - 1 ? "Siguiente →" : "Finalizar"}</button>
-        </div>
+          {nombreActual ? (
+            <div className="animate-scale-in">
+              {esRondaFinal ? (
+                <Medal size={88} className="text-[var(--gold)] mx-auto mb-5 md:w-28 md:h-28" />
+              ) : (
+                <XCircle size={88} className="text-[var(--vermilion)] mx-auto mb-5 md:w-28 md:h-28" />
+              )}
+              <p className="text-xl sm:text-3xl md:text-5xl text-[var(--muted)] font-semibold mb-4">
+                {esRondaFinal ? tituloTop3 : "Eliminado"}
+              </p>
+              <h2 className="sb-display text-5xl sm:text-7xl md:text-9xl sb-champagne break-words">
+                {nombreActual}
+              </h2>
+              {esRondaFinal && (
+                <p className="sb-mono text-[var(--gold)] mt-4">
+                  Posición {lugarTop3} de {estado.secuencia_resultados.length}
+                </p>
+              )}
+            </div>
+          ) : (
+            <p className="sb-display text-2xl md:text-4xl text-[var(--muted)]">
+              No hay resultados para proyectar.
+            </p>
+          )}
+        </main>
+
+        <nav className="w-full flex justify-center gap-3 sm:gap-4">
+          <button
+            onClick={retrocederSecuencia}
+            disabled={estado.indice_secuencia === 0 || actualizandoSecuencia}
+            className="sb-btn sb-btn-secondary text-base sm:text-xl px-5 sm:px-8 py-3 sm:py-4 disabled:opacity-40"
+          >
+            Anterior
+          </button>
+          <button
+            onClick={avanzarSecuencia}
+            disabled={actualizandoSecuencia}
+            className="sb-btn sb-btn-primary text-base sm:text-xl px-6 sm:px-12 py-3 sm:py-4 disabled:opacity-50"
+          >
+            {estado.indice_secuencia < estado.secuencia_resultados.length - 1 ? "Siguiente →" : "Finalizar"}
+          </button>
+        </nav>
       </div>
     );
   }
 
-  if (estado?.tipo_ronda === 'muerte_subita' && estado?.participante_actual_id) {
-    return <ProyeccionMuerteSubita estado={estado as any} votosRecibidos={votosRecibidos} totalJueces={totalJueces} />;
+  if (estado?.tipo_ronda === 'muerte_subita') {
+    return (
+      <ProyeccionMuerteSubita
+        estado={estado}
+        votosRecibidos={votosRecibidos}
+        totalJueces={totalJueces}
+        onInteract={desbloquearAudio}
+      />
+    );
   }
 
   if (!estado?.participante_actual_id) {
     return (
-      <div className="flex h-screen flex-col items-center justify-center bg-[var(--lacquer)] p-8 relative animate-fade-in" onClick={desbloquearAudio}>
-        <div className="absolute top-8 left-8"><LogoNova size="lg" /></div>
-        <h1 className="sb-display text-5xl md:text-7xl sb-champagne animate-pulse text-center">Preparando siguiente turno...</h1>
+      <div className="min-h-screen min-h-dvh flex flex-col items-center justify-center bg-[var(--lacquer)] p-5 md:p-8 relative animate-fade-in" onClick={desbloquearAudio}>
+        <div className="absolute top-5 left-5 md:top-8 md:left-8">
+          <span className="md:hidden"><LogoNova size="sm" /></span>
+          <span className="hidden md:block"><LogoNova size="lg" /></span>
+        </div>
+        <h1 className="sb-display text-3xl sm:text-5xl md:text-7xl sb-champagne animate-pulse text-center">Preparando siguiente turno...</h1>
       </div>
     );
   }
 
   return (
-    <div className="flex h-screen flex-col bg-[var(--lacquer)] p-8 animate-fade-in" onClick={desbloquearAudio}>
-      <div className="flex justify-between items-start">
-        <LogoNova size="xl" vertical={false}/>
+    <div className="min-h-screen min-h-dvh flex flex-col bg-[var(--lacquer)] p-4 sm:p-6 md:p-8 animate-fade-in" onClick={desbloquearAudio}>
+      <div className="flex justify-between items-start gap-3">
+        <span className="md:hidden"><LogoNova size="sm" /></span>
+        <span className="hidden md:block"><LogoNova size="xl" vertical={false} /></span>
         <div className="sb-chip sb-chip-patina text-sm md:text-base">Ronda {estado.ronda_actual}</div>
       </div>
 
@@ -137,8 +189,8 @@ export function ProyeccionPage() {
           {estado.participante?.nombre.substring(0, 2).toUpperCase()}
         </div>
         
-        <h2 className="sb-display text-5xl md:text-7xl lg:text-8xl xl:text-9xl sb-champagne mb-4 leading-tight animate-slide-up">
-          {estado.participante?.nombre}
+        <h2 className="sb-display text-4xl sm:text-5xl md:text-7xl lg:text-8xl xl:text-9xl sb-champagne mb-4 leading-tight break-words px-2 animate-slide-up">
+          {estado.participante?.nombre ?? "Participante"}
         </h2>
         
         <p className="text-lg md:text-2xl lg:text-3xl sb-muted mb-8 md:mb-12 animate-slide-up delay-100">
@@ -147,21 +199,18 @@ export function ProyeccionPage() {
 
         {!estado.votacion_abierta ? (
           <div className="space-y-8 w-full max-w-4xl animate-slide-up delay-200">
-            {countdown !== null && countdown > 0 ? (
-              <div className="space-y-6 animate-pulse flex flex-col items-center">
-                <VolumeX size={80} className="text-[var(--vermilion)] md:w-32 md:h-32" />
-                <p className="text-5xl md:text-7xl lg:text-9xl text-[var(--vermilion)] font-black tracking-tighter">GUARDEN SILENCIO</p>
-                <p className="text-3xl md:text-5xl text-[var(--champagne)] font-semibold">Comenzando en {countdown}...</p>
-              </div>
-            ) : (
-              <div className="space-y-6 flex flex-col items-center">
-                <Mic size={64} className="text-[var(--patina)] md:w-24 md:h-24 animate-pulse" />
-                <p className="text-4xl md:text-6xl lg:text-7xl text-[var(--patina)] font-bold animate-pulse">Escuchando...</p>
-                <button onClick={() => reproducirPalabra(estado.palabra!.palabra, estado.palabra!.audio_url)} className="sb-btn sb-btn-secondary text-xl px-8 py-4 flex items-center gap-2 mt-4">
-                  <Volume2 size={24} /> Repetir Audio
-                </button>
-              </div>
-            )}
+            <div className="space-y-6 flex flex-col items-center">
+              <Mic size={64} className="text-[var(--patina)] md:w-24 md:h-24 animate-pulse" />
+              <p className="text-4xl md:text-6xl lg:text-7xl text-[var(--patina)] font-bold animate-pulse">Escuchando...</p>
+              <button
+                disabled={!estado.palabra}
+                onClick={() => estado.palabra && reproducirPalabra(estado.palabra.palabra, estado.palabra.audio_url)}
+                className="sb-btn sb-btn-secondary text-lg sm:text-xl px-6 sm:px-8 py-4 flex items-center gap-2 mt-4 disabled:opacity-50"
+                aria-label="Repetir audio de la palabra"
+              >
+                <Volume2 size={24} /> Repetir Audio
+              </button>
+            </div>
           </div>
         ) : (
           <div className="space-y-6 animate-slide-up delay-200">

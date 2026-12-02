@@ -5,12 +5,14 @@ import { juecesApi } from "../../api/jueces";
 import { crearJuezSchema, type CrearJuezForm } from "../../schemas/juez";
 import { useState } from "react";
 import { useTorneo } from "../../context/ToneoContext"; // <-- Corregido el typo
+import { descargarRespaldo } from "../../utils/backup";
 
 export function JuecesPage() {
   const { torneoActual } = useTorneo();
   const queryClient = useQueryClient();
   const [codigoNuevo, setCodigoNuevo] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState("");
+  const [juezEliminando, setJuezEliminando] = useState<string | null>(null);
 
   const { data: jueces, isLoading } = useQuery({
     queryKey: ["jueces", torneoActual?.id],
@@ -28,7 +30,8 @@ export function JuecesPage() {
   const crearMutation = useMutation({
     mutationFn: (nombre: string) => juecesApi.crear(torneoActual!.id, nombre),
     onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ["jueces"] }); 
+      queryClient.invalidateQueries({ queryKey: ["jueces", torneoActual?.id] });
+      queryClient.invalidateQueries({ queryKey: ["jueces-activos", torneoActual?.id] });
       setCodigoNuevo(data.codigo); 
       reset(); 
       setErrorMsg("");
@@ -38,6 +41,39 @@ export function JuecesPage() {
 
   const onSubmit = (data: CrearJuezForm) => {
     crearMutation.mutate(data.nombre);
+  };
+
+  const cambiarEstado = async (id: string, nuevoEstado: "activo" | "inactivo") => {
+    try {
+      await juecesApi.toggleEstado(id, nuevoEstado);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["jueces", torneoActual?.id] }),
+        queryClient.invalidateQueries({ queryKey: ["jueces-activos", torneoActual?.id] }),
+      ]);
+    } catch (error) {
+      alert(error instanceof Error ? error.message : "No se pudo actualizar el estado del juez.");
+    }
+  };
+
+  const eliminarJuez = async (id: string, nombre: string) => {
+    if (!torneoActual || !window.confirm(`¿Preparar respaldo y eliminar permanentemente a ${nombre}?`)) return;
+
+    setJuezEliminando(id);
+    try {
+      const respaldo = await juecesApi.obtenerRespaldoEliminacion(torneoActual.id, id);
+      descargarRespaldo(`respaldo-juez-${nombre}-${id}`, respaldo);
+      if (!window.confirm("Se descargó el respaldo JSON. Confirma la eliminación permanente del juez.")) return;
+
+      await juecesApi.eliminar(torneoActual.id, id);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["jueces", torneoActual.id] }),
+        queryClient.invalidateQueries({ queryKey: ["jueces-activos", torneoActual.id] }),
+      ]);
+    } catch (error) {
+      alert(error instanceof Error ? error.message : "No se pudo eliminar al juez.");
+    } finally {
+      setJuezEliminando(null);
+    }
   };
 
   if (isLoading) return <div className="p-6 sb-mono">Cargando jueces...</div>;
@@ -99,11 +135,10 @@ export function JuecesPage() {
                 </td>
                 <td className="p-4 text-right">
                   {juez.estado === "activo" ? (
-                    // BOTÓN PARA DESACTIVAR
                     <button 
                       onClick={() => {
-                        if(confirm("¿Desactivar a este juez? No podrá volver a entrar.")) {
-                          juecesApi.toggleEstado(juez.id, "inactivo").then(() => queryClient.invalidateQueries({ queryKey: ["jueces"] }));
+                        if (confirm("¿Desactivar a este juez? No podrá volver a entrar.")) {
+                          void cambiarEstado(juez.id, "inactivo");
                         }
                       }}
                       className="sb-link text-[var(--vermilion)] hover:text-red-400"
@@ -111,7 +146,6 @@ export function JuecesPage() {
                       Desactivar
                     </button>
                   ) : (
-                    // BOTÓN PARA REACTIVAR
                     <button 
                       onClick={() => {
                         if (limiteAlcanzado) {
@@ -119,7 +153,7 @@ export function JuecesPage() {
                           return;
                         }
                         if(confirm("¿Reactivar a este juez? Podrá volver a ingresar con su código.")) {
-                          juecesApi.toggleEstado(juez.id, "activo").then(() => queryClient.invalidateQueries({ queryKey: ["jueces"] }));
+                          void cambiarEstado(juez.id, "activo");
                         }
                       }}
                       disabled={limiteAlcanzado}
@@ -127,6 +161,16 @@ export function JuecesPage() {
                       title={limiteAlcanzado ? "Límite de 5 jueces activos alcanzado" : "Permitir el acceso a este juez"}
                     >
                       Reactivar
+                    </button>
+                  )}
+                  {juez.estado === "inactivo" && (
+                    <button
+                      onClick={() => void eliminarJuez(juez.id, juez.nombre)}
+                      disabled={juezEliminando === juez.id}
+                      className="sb-link text-[var(--vermilion)] ml-4 disabled:opacity-50"
+                      title="Descarga un respaldo antes de eliminar"
+                    >
+                      {juezEliminando === juez.id ? "Eliminando..." : "Eliminar"}
                     </button>
                   )}
                 </td>

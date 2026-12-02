@@ -51,8 +51,12 @@ export function AccesoJuezPage() {
             <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-[var(--faint)] group-focus-within:text-[var(--patina)] transition-colors">
               <KeyRound size={20} />
             </div>
+            <label htmlFor="judge-code" className="sr-only">Código único de evaluación</label>
             <input
+              id="judge-code"
               {...register("codigo")}
+              aria-invalid={Boolean(errors.codigo)}
+              aria-describedby={errors.codigo ? "judge-code-error" : undefined}
               className="sb-input w-full uppercase tracking-widest text-lg text-center font-bold"
               style={{ paddingLeft: "2.75rem" }}
               placeholder="SB-XXXX"
@@ -60,14 +64,14 @@ export function AccesoJuezPage() {
               autoComplete="off"
             />
             {errors.codigo && (
-              <p className="text-xs text-[var(--vermilion)] mt-2 animate-fade-in text-center">
+              <p id="judge-code-error" role="alert" className="text-xs text-[var(--vermilion)] mt-2 animate-fade-in text-center">
                 {errors.codigo.message}
               </p>
             )}
           </div>
 
           {errorMsg && (
-            <div className="bg-[var(--vermilion)]/10 border border-[var(--vermilion)]/50 p-3 rounded text-sm text-[var(--vermilion)] text-center animate-slide-down">
+            <div role="alert" className="bg-[var(--vermilion)]/10 border border-[var(--vermilion)]/50 p-3 rounded text-sm text-[var(--vermilion)] text-center animate-slide-down">
               {errorMsg}
             </div>
           )}

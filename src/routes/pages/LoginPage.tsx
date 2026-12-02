@@ -51,31 +51,40 @@ export function LoginPage() {
             <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-[var(--faint)] group-focus-within:text-[var(--gold)] transition-colors">
               <Mail size={20} />
             </div>
+            <label htmlFor="login-email" className="sr-only">Correo institucional</label>
             <input
+              id="login-email"
+              type="email"
               {...register("email")}
+              aria-invalid={Boolean(errors.email)}
+              aria-describedby={errors.email ? "login-email-error" : undefined}
               className="sb-input pl-10 w-full bg-[var(--raised)]"
               style={{ paddingLeft:"2.5rem" }}
               placeholder="Correo institucional"
             />
-            {errors.email && <p className="text-xs text-[var(--vermilion)] mt-1 animate-fade-in">{errors.email.message}</p>}
+            {errors.email && <p id="login-email-error" role="alert" className="text-xs text-[var(--vermilion)] mt-1 animate-fade-in">{errors.email.message}</p>}
           </div>
 
           <div className="relative group">
             <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-[var(--faint)] group-focus-within:text-[var(--gold)] transition-colors">
               <Lock size={20} />
             </div>
+            <label htmlFor="login-password" className="sr-only">Contraseña</label>
             <input
+              id="login-password"
               type="password"
               {...register("password")}
+              aria-invalid={Boolean(errors.password)}
+              aria-describedby={errors.password ? "login-password-error" : undefined}
               className="sb-input pl-10 w-full bg-[var(--raised)]"
               style={{ paddingLeft: "2.5rem"}}
               placeholder="Contraseña"
             />
-            {errors.password && <p className="text-xs text-[var(--vermilion)] mt-1 animate-fade-in">{errors.password.message}</p>}
+            {errors.password && <p id="login-password-error" role="alert" className="text-xs text-[var(--vermilion)] mt-1 animate-fade-in">{errors.password.message}</p>}
           </div>
 
           {errorMsg && (
-            <div className="bg-[var(--vermilion)]/10 border border-[var(--vermilion)]/50 p-3 rounded text-sm text-[var(--vermilion)] text-center animate-slide-down">
+            <div role="alert" className="bg-[var(--vermilion)]/10 border border-[var(--vermilion)]/50 p-3 rounded text-sm text-[var(--vermilion)] text-center animate-slide-down">
               {errorMsg}
             </div>
           )}

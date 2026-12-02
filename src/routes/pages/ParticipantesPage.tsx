@@ -6,6 +6,7 @@ import { participantesApi } from "../../api/participantes";
 import { participanteSchema, type ParticipanteForm } from "../../schemas/participante";
 import type { EstadoParticipante, Participante } from "../../types";
 import { useTorneo } from "../../context/ToneoContext";
+import { descargarRespaldo } from "../../utils/backup";
 
 const LIMIT = 10;
 
@@ -16,6 +17,7 @@ export function ParticipantesPage() {
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const [filtroEstado, setFiltroEstado] = useState<EstadoParticipante | "">("");
+  const [participanteEliminando, setParticipanteEliminando] = useState<string | null>(null);
   const deferredSearch = useDeferredValue(search);
 
   const { data: metricas } = useQuery({
@@ -49,7 +51,8 @@ export function ParticipantesPage() {
   });
 
   const editarMutation = useMutation({
-    mutationFn: ({ id, ...datos }: any) => participantesApi.actualizar(id, datos),
+    mutationFn: ({ id, ...datos }: Pick<Participante, "id" | "nombre" | "institucion" | "nivel_academico">) =>
+      participantesApi.actualizar(id, datos),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["participantes"] });
       setParticipanteEditando(null);
@@ -63,6 +66,34 @@ export function ParticipantesPage() {
   });
 
   const onSubmit = (data: ParticipanteForm) => crearMutation.mutate(data);
+
+  const eliminarParticipante = async (participante: Participante) => {
+    if (!torneoActual || !window.confirm(`¿Preparar respaldo y eliminar a ${participante.nombre}?`)) return;
+
+    setParticipanteEliminando(participante.id);
+    try {
+      const respaldo = await participantesApi.obtenerRespaldoEliminacion(
+        torneoActual.id,
+        participante.id
+      );
+      descargarRespaldo(
+        `respaldo-participante-${participante.nombre}-${participante.id}`,
+        respaldo
+      );
+      if (!window.confirm("Se descargó el respaldo JSON. ¿Confirmas el borrado permanente?")) return;
+
+      await participantesApi.eliminar(torneoActual.id, participante.id);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["participantes"] }),
+        queryClient.invalidateQueries({ queryKey: ["participantes-metricas", torneoActual.id] }),
+        queryClient.invalidateQueries({ queryKey: ["clasificacion", torneoActual.id] }),
+      ]);
+    } catch (error) {
+      alert(error instanceof Error ? error.message : "No se pudo eliminar al participante.");
+    } finally {
+      setParticipanteEliminando(null);
+    }
+  };
 
   const mover = (index: number, direccion: -1 | 1) => {
     if (!lista?.data) return;
@@ -102,13 +133,17 @@ export function ParticipantesPage() {
       <div className="sb-panel p-6 animate-slide-up delay-200 opacity-0">
         <h2 className="text-lg font-semibold sb-champagne mb-4">Registrar Participante</h2>
         <form onSubmit={handleSubmit(onSubmit)} className="grid grid-cols-1 md:grid-cols-12 gap-3 w-full">
-          <div className="md:col-span-5">
+          <div className="md:col-span-4">
             <input {...register("nombre")} className="sb-input w-full" placeholder="Nombre completo" />
             {errors.nombre && <p className="text-xs text-[var(--vermilion)] mt-1">{errors.nombre.message}</p>}
           </div>
-          <div className="md:col-span-5">
+          <div className="md:col-span-4">
             <input {...register("institucion")} className="sb-input w-full" placeholder="Institución / Plantel" />
             {errors.institucion && <p className="text-xs text-[var(--vermilion)] mt-1">{errors.institucion.message}</p>}
+          </div>
+          <div className="md:col-span-2">
+            <input {...register("nivel_academico")} className="sb-input w-full" placeholder="Nivel académico" />
+            {errors.nivel_academico && <p className="text-xs text-[var(--vermilion)] mt-1">{errors.nivel_academico.message}</p>}
           </div>
           <div className="md:col-span-2">
             <button type="submit" className="sb-btn sb-btn-primary w-full h-full" disabled={crearMutation.isPending}>
@@ -140,15 +175,16 @@ export function ParticipantesPage() {
                 <th className="p-4 sb-mono text-[var(--faint)] font-normal text-center">Orden</th>
                 <th className="p-4 sb-mono text-[var(--faint)] font-normal">Nombre</th>
                 <th className="p-4 sb-mono text-[var(--faint)] font-normal">Institución</th>
+                <th className="p-4 sb-mono text-[var(--faint)] font-normal">Nivel académico</th>
                 <th className="p-4 sb-mono text-[var(--faint)] font-normal">Estado</th>
                 <th className="p-4 sb-mono text-[var(--faint)] font-normal text-right">Acciones</th>
               </tr>
             </thead>
             <tbody>
               {isLoading ? (
-                <tr><td colSpan={5} className="p-8 text-center text-[var(--muted)]">Cargando...</td></tr>
+                <tr><td colSpan={6} className="p-8 text-center text-[var(--muted)]">Cargando...</td></tr>
               ) : lista?.data.length === 0 ? (
-                <tr><td colSpan={5} className="p-8 text-center text-[var(--muted)]">No se encontraron participantes.</td></tr>
+                <tr><td colSpan={6} className="p-8 text-center text-[var(--muted)]">No se encontraron participantes.</td></tr>
               ) : (
                 lista?.data.map((p, index) => (
                   <tr key={p.id} className="border-b border-[var(--rule)] last:border-0 hover:bg-[var(--deep)]/50">
@@ -161,11 +197,19 @@ export function ParticipantesPage() {
                     </td>
                     <td className="p-4 font-semibold sb-champagne">{p.nombre}</td>
                     <td className="p-4 sb-muted">{p.institucion}</td>
+                    <td className="p-4 sb-muted">{p.nivel_academico}</td>
                     <td className="p-4">
                       <span className={`sb-chip ${p.estado === 'activo' ? 'sb-chip-patina' : p.estado === 'clasificado' ? 'sb-chip-gold' : ''}`}>{p.estado}</span>
                     </td>
                     <td className="p-4 text-right">
                       <button onClick={() => setParticipanteEditando(p)} className="sb-link text-[var(--patina)]">Editar</button>
+                      <button
+                        onClick={() => void eliminarParticipante(p)}
+                        disabled={participanteEliminando === p.id}
+                        className="sb-link text-[var(--vermilion)] ml-4 disabled:opacity-50"
+                      >
+                        {participanteEliminando === p.id ? "Eliminando..." : "Eliminar"}
+                      </button>
                     </td>
                   </tr>
                 ))
@@ -195,17 +239,22 @@ export function ParticipantesPage() {
               const form = new FormData(e.currentTarget);
               editarMutation.mutate({
                 id: participanteEditando.id,
-                nombre: form.get("nombre"),
-                institucion: form.get("institucion"),
+                nombre: String(form.get("nombre") ?? ""),
+                institucion: String(form.get("institucion") ?? ""),
+                nivel_academico: String(form.get("nivel_academico") ?? ""),
               });
             }} className="space-y-4">
               <div>
                 <label className="sb-mono text-[var(--faint)] mb-1 block">Nombre</label>
-                <input name="nombre" className="sb-input" defaultValue={participanteEditando?.nombre} required />
+                <input name="nombre" className="sb-input" defaultValue={participanteEditando?.nombre} minLength={3} required />
               </div>
               <div>
                 <label className="sb-mono text-[var(--faint)] mb-1 block">Institución</label>
-                <input name="institucion" className="sb-input" defaultValue={participanteEditando?.institucion} required />
+                <input name="institucion" className="sb-input" defaultValue={participanteEditando?.institucion} minLength={3} required />
+              </div>
+              <div>
+                <label className="sb-mono text-[var(--faint)] mb-1 block">Nivel académico</label>
+                <input name="nivel_academico" className="sb-input" defaultValue={participanteEditando?.nivel_academico} minLength={2} required />
               </div>
               <div className="flex justify-end gap-2 mt-6">
                 <button type="button" onClick={() => setParticipanteEditando(null)} className="sb-btn sb-btn-secondary">Cancelar</button>

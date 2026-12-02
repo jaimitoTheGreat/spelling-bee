@@ -1,30 +1,19 @@
-import { describe, it, expect } from "vitest";
-import { resultadosApi } from "../api/resultados";
+import { describe, expect, it, vi } from "vitest";
+import { hayEmpateEnCorte } from "../api/evaluacion";
 
-// Simulamos el comportamiento de la clasificación
-describe("Detección de Empates - PT-26", () => {
-  it("debe detectar un empate en el primer lugar", () => {
-    const clasificacion = [
-      { participante: { id: "1", nombre: "Ana" }, puntajeTotal: 27 },
-      { participante: { id: "2", nombre: "Diego" }, puntajeTotal: 27 },
-      { participante: { id: "3", nombre: "Fernanda" }, puntajeTotal: 20 },
-    ];
+vi.mock("../lib/supabase", () => ({ supabase: {} }));
 
-    const hayEmpateLider = clasificacion[0].puntajeTotal > 0 && 
-                           clasificacion[0].puntajeTotal === clasificacion[1].puntajeTotal;
-    
-    expect(hayEmpateLider).toBe(true);
+describe("Empates en el límite de clasificación [HUS-07, RF-16/RF-17]", () => {
+  it("PT-18 activa desempate cuando la igualdad ocupa el último cupo", () => {
+    expect(hayEmpateEnCorte([30, 25, 20, 20, 15], 3)).toBe(true);
   });
 
-  it("no debe detectar empate si el primero tiene más puntos", () => {
-    const clasificacion = [
-      { participante: { id: "1", nombre: "Ana" }, puntajeTotal: 30 },
-      { participante: { id: "2", nombre: "Diego" }, puntajeTotal: 27 },
-    ];
+  it("PT-19 no activa desempate por una igualdad fuera del corte", () => {
+    expect(hayEmpateEnCorte([30, 30, 20, 15], 3)).toBe(false);
+    expect(hayEmpateEnCorte([30, 25, 20, 15, 15], 3)).toBe(false);
+  });
 
-    const hayEmpateLider = clasificacion[0].puntajeTotal > 0 && 
-                           clasificacion[0].puntajeTotal === clasificacion[1].puntajeTotal;
-    
-    expect(hayEmpateLider).toBe(false);
+  it("no activa desempate cuando todos los participantes clasifican", () => {
+    expect(hayEmpateEnCorte([20, 20], 2)).toBe(false);
   });
 });

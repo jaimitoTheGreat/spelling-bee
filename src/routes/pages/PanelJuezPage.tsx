@@ -50,14 +50,32 @@ export function PanelJuezPage() {
   }, [miVoto, cargadoInicial]);
 
   const enviarMutation = useMutation({
-    mutationFn: () =>
-      evaluacionApi.guardarVoto(torneoId!, {
+    mutationFn: () => {
+      if (!estado?.votacion_abierta) {
+        throw new Error("La votación está bloqueada mientras el participante está deletreando");
+      }
+
+      const completa = CRITERIOS.every(([id]) => puntos[id] !== undefined);
+      if (!completa) {
+        throw new Error("Completa los tres criterios antes de enviar el voto");
+      }
+
+      if (miVoto?.enviado && !editando) {
+        throw new Error("El voto ya fue registrado");
+      }
+
+      if (!torneoId || !estado.participante_actual_id || !estado.palabra_actual_id) {
+        throw new Error("No hay un turno activo");
+      }
+
+      return evaluacionApi.guardarVoto(torneoId, {
         juez_id: user!.id,
-        participante_id: estado!.participante_actual_id!,
-        palabra_id: estado!.palabra_actual_id!,
+        participante_id: estado.participante_actual_id,
+        palabra_id: estado.palabra_actual_id,
         criterios: puntos,
         enviado: true,
-      }),
+      });
+    },
     onSuccess: async () => {
       await historialApi.registrar(
         torneoId!,
@@ -95,6 +113,11 @@ export function PanelJuezPage() {
         </header>
         <div className="flex-1 flex flex-col items-center justify-center p-6 text-center">
           <div className="sb-panel p-12 max-w-2xl w-full animate-scale-in">
+            {estado?.tipo_ronda === "muerte_subita" && (
+              <div role="status" className="mb-6 flex items-center justify-center gap-2 rounded-lg border border-[var(--vermilion)] bg-[var(--vermilion)]/15 px-4 py-3 font-bold tracking-wider text-[var(--vermilion)]">
+                <Flame size={20} /> MUERTE SÚBITA · RONDA {estado.ronda_actual}
+              </div>
+            )}
             <GraduationCap size={80} className="mx-auto text-[var(--faint)] mb-6 opacity-50" />
             <h1 className="sb-display text-4xl sb-champagne mb-2">Esperando Turno</h1>
             <p className="text-lg text-[var(--muted)]">El organizador aún no ha iniciado la participación del siguiente alumno.</p>
@@ -127,19 +150,22 @@ export function PanelJuezPage() {
 
       <main className="flex-1 p-4 md:p-8 max-w-[1400px] w-full mx-auto grid gap-6 md:grid-cols-2 items-stretch">
         
-        <div className="sb-panel flex flex-col justify-between p-6 md:p-8 animate-slide-up delay-100 opacity-0 relative">
-          
-          {/* INDICADOR VISUAL DE LA RONDA */}
-          <div className="absolute top-6 right-6 z-10">
-            {estado.tipo_ronda === 'muerte_subita' ? (
-              <span className="bg-[var(--vermilion)] text-white font-bold text-xs px-3 py-1.5 rounded-full animate-pulse tracking-widest flex items-center gap-1 shadow-md">
-                <Flame size={14} /> MUERTE SÚBITA
-              </span>
-            ) : (
-              <span className="bg-[var(--patina)] text-white font-bold text-xs px-3 py-1.5 rounded-full tracking-widest flex items-center gap-1 shadow-md">
-                <CheckCircle size={14} /> RONDA REGULAR
-              </span>
-            )}
+        <div className="sb-panel flex flex-col justify-between p-5 md:p-8 animate-slide-up delay-100 opacity-0">
+          <div
+            role="status"
+            className={`mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3 font-bold tracking-wider ${
+              estado.tipo_ronda === "muerte_subita"
+                ? "border-[var(--vermilion)] bg-[var(--vermilion)]/15 text-[var(--vermilion)]"
+                : "border-[var(--patina)] bg-[var(--patina)]/10 text-[var(--patina)]"
+            }`}
+          >
+            <span className="flex items-center gap-2 text-sm sm:text-base">
+              {estado.tipo_ronda === "muerte_subita" ? <Flame size={20} /> : <CheckCircle size={20} />}
+              {estado.tipo_ronda === "muerte_subita" ? "MUERTE SÚBITA" : "RONDA REGULAR"}
+            </span>
+            <span className="text-xs sm:text-sm">
+              {estado.palabra?.nivel_mcer ?? `Ronda ${estado.ronda_actual}`}
+            </span>
           </div>
 
           <div>

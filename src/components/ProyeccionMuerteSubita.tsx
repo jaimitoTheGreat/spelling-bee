@@ -1,81 +1,101 @@
-import type { EstadoConcurso } from "../types";
+import type { EstadoConcurso, Participante, Palabra } from "../types";
 import { reproducirPalabra } from "../utils/audio";
 import { Volume2 } from "lucide-react";
-import styles from "../styles/muerteSubita.module.css"; // <-- Importamos el módulo
+import { LogoNova } from "./LogoNova";
+import styles from "../styles/muerteSubita.module.css";
 
-export function ProyeccionMuerteSubita({ estado, votosRecibidos, totalJueces }: { 
-  estado: EstadoConcurso & { participante: any, palabra: any }; 
-  votosRecibidos: number; 
-  totalJueces: number; 
-}) {
+interface ProyeccionMuerteSubitaProps {
+  estado: EstadoConcurso & { participante: Participante | null; palabra: Palabra | null };
+  votosRecibidos: number;
+  totalJueces: number;
+  onInteract: () => void;
+}
+
+export function ProyeccionMuerteSubita({
+  estado,
+  votosRecibidos,
+  totalJueces,
+  onInteract,
+}: ProyeccionMuerteSubitaProps) {
+  const reproducirAudio = () => {
+    onInteract();
+    if (estado.palabra) {
+      reproducirPalabra(estado.palabra.palabra, estado.palabra.audio_url);
+    }
+  };
+
   return (
-    <div className={styles.container}>
+    <div className={styles.container} onClick={onInteract}>
       <div className={styles.topBar} />
 
       <div className={styles.layout}>
-        {/* HEADER */}
         <header className={styles.header}>
-          <div className={styles.headerTitles}>
-            <p className={styles.title}>SPELLING BEE</p>
-            <p className={styles.subtitle}>CENTRO DE LENGUAS&ensp;/&ensp;2026</p>
-          </div>
-          <div className={styles.roundBadge}>
-            MUERTE SÚBITA&ensp;/&ensp;RONDA {String(estado.ronda_actual).padStart(2, "0")}
+          <LogoNova size="sm" />
+          <div className={styles.roundInfo}>
+            <span className={styles.roundBadge}>MUERTE SÚBITA</span>
+            <span className={styles.roundLabel}>
+              RONDA {String(estado.ronda_actual).padStart(2, "0")} / 03
+            </span>
           </div>
         </header>
 
-        {/* CONTENIDO CENTRAL */}
-        <section className={styles.main}>
+        <main className={styles.main}>
           <div className={styles.infoRow}>
-            <div style={{ width: "4rem" }} /> {/* Espaciador */}
             <p className={styles.infoText}>
-              EN TURNO: {estado.participante?.nombre.toUpperCase()}
+              EN TURNO: {estado.participante?.nombre.toUpperCase() ?? "PENDIENTE"}
             </p>
-            <p className={styles.infoTextGrey}>
-              JUECES: {votosRecibidos} / {totalJueces}
-            </p>
+            {totalJueces > 0 ? (
+              <p className={styles.infoTextGrey}>
+                JUECES: {votosRecibidos} / {totalJueces}
+              </p>
+            ) : (
+              <p className={styles.noJudges} role="alert">SIN JUECES ACTIVOS</p>
+            )}
           </div>
 
-          {/* La Palabra */}
-          <h1 className={styles.word}>
-            {estado.palabra?.palabra.toUpperCase().split("").map((ch: string, i: number) => (
-              <span key={i} className={i % 2 === 1 ? styles.wordLetterAlt : ""}>
-                {ch}
+          <p className={styles.levelLabel}>
+            NIVEL ACTIVO: {estado.palabra?.nivel_mcer ?? "PENDIENTE"}
+          </p>
+
+          <h1 className={styles.word} aria-label={`Palabra: ${estado.palabra?.palabra ?? "pendiente"}`}>
+            {estado.palabra?.palabra.toUpperCase().split("").map((character, index) => (
+              <span key={`${character}-${index}`} className={index % 2 === 1 ? styles.wordLetterAlt : undefined}>
+                {character}
               </span>
-            ))}
+            )) ?? "Palabra pendiente"}
           </h1>
 
-          {/* Botón de Repetir Audio */}
-          <button 
-            onClick={() => reproducirPalabra(estado.palabra?.palabra, estado.palabra?.audio_url)}
+          <button
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation();
+              reproducirAudio();
+            }}
             className={styles.audioBtn}
+            disabled={!estado.palabra}
+            aria-label="Repetir pronunciación de la palabra"
           >
-            <Volume2 size={20} /> REPETIR AUDIO
+            <Volume2 size={20} aria-hidden="true" /> REPETIR AUDIO
           </button>
 
           <div className={styles.accentLine} />
 
-          {/* Estado de la votación */}
-          <div className={styles.statusContainer}>
-            {estado.votacion_abierta ? (
-              <p className={styles.statusWaiting}>
-                ESPERANDO VOTOS DEL JURADO...
-              </p>
+          <div className={styles.statusContainer} aria-live="polite">
+            {!estado.participante_actual_id ? (
+              <p className={styles.statusWaiting}>PREPARANDO SIGUIENTE TURNO...</p>
+            ) : estado.votacion_abierta ? (
+              <p className={styles.statusWaiting}>ESPERANDO VOTOS DEL JURADO...</p>
             ) : (
-              <p className={styles.statusSpelling}>
-                PARTICIPANTE DELETREANDO...
-              </p>
+              <p className={styles.statusSpelling}>PARTICIPANTE DELETREANDO...</p>
             )}
           </div>
-        </section>
+        </main>
 
-        {/* FOOTER */}
         <footer className={styles.footer}>
           <p className={styles.footerTitle}>SPELLING BEE · CENTRO DE LENGUAS</p>
-          <div className={styles.footerRound}>
-            <span>RONDA {String(estado.ronda_actual).padStart(2, "0")}</span>
-            <span style={{ margin: "0 2rem" }}>{String(estado.ronda_actual).padStart(2, "0")} / 03</span>
-          </div>
+          <p className={styles.footerRound}>
+            RONDA {String(estado.ronda_actual).padStart(2, "0")} / 03
+          </p>
         </footer>
       </div>
     </div>

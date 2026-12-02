@@ -1,6 +1,41 @@
 import { supabase } from "../lib/supabase";
 import type { EstadoConcurso, Participante, Palabra, Evaluacion } from "../types";
 
+export function obtenerNivelRonda(ronda: number): "Fácil" | "Media" | "Difícil" {
+  if (ronda === 1) return "Fácil";
+  if (ronda === 2) return "Media";
+  if (ronda === 3) return "Difícil";
+  throw new Error("El torneo finaliza después de la ronda 3");
+}
+
+export function calcularCuposCorte(ronda: number, totalParticipantes: number): number {
+  obtenerNivelRonda(ronda);
+  if (totalParticipantes <= 0) return 0;
+  const cupos = ronda === 1 ? Math.ceil(totalParticipantes / 3) : 3;
+  return Math.min(cupos, totalParticipantes);
+}
+
+export function hayEmpateEnCorte(puntajesOrdenados: number[], cupos: number): boolean {
+  if (cupos <= 0 || cupos >= puntajesOrdenados.length) return false;
+  const puntajeCorte = puntajesOrdenados[cupos - 1];
+  const primerEmpate = puntajesOrdenados.findIndex((puntaje) => puntaje === puntajeCorte);
+  return puntajesOrdenados.filter((puntaje) => puntaje === puntajeCorte).length > 1 && primerEmpate < cupos;
+}
+
+function seleccionarAleatorio<T>(items: T[]): T {
+  if (items.length === 0) {
+    throw new Error("No hay registros disponibles");
+  }
+  return items[Math.floor(Math.random() * items.length)];
+}
+
+function sumarCriterios(criterios: Record<string, unknown>): number {
+  return ["deletreo", "pronunciacion", "fluidez"].reduce(
+    (total, criterio) => total + (Number(criterios[criterio]) || 0),
+    0,
+  );
+}
+
 export const evaluacionApi = {
   obtenerEstado: async (torneoId: string) => {
     const { data, error } = await supabase
@@ -19,15 +54,34 @@ export const evaluacionApi = {
 
   iniciarTurno: async (torneoId: string, participanteId: string, palabraManualId?: string) => {
     const { data: estado } = await supabase.from("estado_concurso").select("ronda_actual").eq("torneo_id", torneoId).single();
-    const ronda = estado?.ronda_actual || 1;
-    
-    let nivelPalabra = "Fácil";
-    if (ronda === 2) nivelPalabra = "Media";
-    if (ronda === 3) nivelPalabra = "Difícil";
+    const ronda = estado?.ronda_actual;
+    if (!ronda) throw new Error("El torneo no tiene una ronda activa");
+    const nivelPalabra = obtenerNivelRonda(ronda);
+
+    const { data: participante } = await supabase
+      .from("participantes")
+      .select("id")
+      .eq("id", participanteId)
+      .eq("torneo_id", torneoId)
+      .eq("estado", "activo")
+      .maybeSingle();
+    if (!participante) throw new Error("El participante no está activo en este torneo");
 
     let palabraId = palabraManualId;
 
-    if (!palabraId) {
+    if (palabraId) {
+      const { data: palabraManual } = await supabase
+        .from("vocabulario")
+        .select("id")
+        .eq("id", palabraId)
+        .eq("torneo_id", torneoId)
+        .eq("nivel_mcer", nivelPalabra)
+        .eq("usado", false)
+        .maybeSingle();
+      if (!palabraManual) {
+        throw new Error(`La palabra seleccionada no está disponible para la ronda ${ronda} (${nivelPalabra})`);
+      }
+    } else {
       const { data: palabras } = await supabase.from("vocabulario")
         .select("id")
         .eq("torneo_id", torneoId)
@@ -36,7 +90,7 @@ export const evaluacionApi = {
         .limit(20);
 
       if (!palabras || palabras.length === 0) throw new Error(`No hay palabras sin usar para el nivel ${nivelPalabra}`);
-      palabraId = palabras[Math.floor(Math.random() * palabras.length)].id;
+      palabraId = seleccionarAleatorio(palabras).id;
     }
 
     const { error: errEstado } = await supabase.from("estado_concurso")
@@ -53,11 +107,11 @@ export const evaluacionApi = {
       .eq("torneo_id", torneoId)
       .eq("estado", "activo")
       .order("orden_participacion", { ascending: true })
-      .limit(1);
+      .limit(50);
 
     if (!participantes || participantes.length === 0) throw new Error("No hay participantes activos");
-    
-    await evaluacionApi.iniciarTurno(torneoId, participantes[0].id);
+    const participante = seleccionarAleatorio(participantes);
+    await evaluacionApi.iniciarTurno(torneoId, participante.id);
   },
 
   finalizarTurno: async (torneoId: string) => {
@@ -139,67 +193,141 @@ export const evaluacionApi = {
   procesarCorte: async (torneoId: string) => {
     const { data: estado } = await supabase.from("estado_concurso").select("ronda_actual").eq("torneo_id", torneoId).single();
     const ronda = estado?.ronda_actual || 1;
+    if (ronda < 1 || ronda > 3) throw new Error("La ronda actual no es válida");
 
     const { data: participantes } = await supabase.from("participantes").select(`id, nombre, evaluaciones (criterios)`).eq("torneo_id", torneoId).eq("estado", "activo");
-    if (!participantes) return;
+    if (!participantes || participantes.length === 0) {
+      throw new Error("No hay participantes activos para procesar el corte");
+    }
 
     const ranking = participantes.map(p => {
       const votos = p.evaluaciones || [];
-      const total = votos.reduce((acc: number, v: any) => acc + (v.criterios.deletreo || 0) + (v.criterios.pronunciacion || 0) + (v.criterios.fluidez || 0), 0);
+      const total = votos.reduce((acc: number, voto) => acc + sumarCriterios(voto.criterios), 0);
       return { id: p.id, total };
     }).sort((a, b) => b.total - a.total);
 
-    const pasan = ronda === 1 ? Math.ceil(ranking.length / 3) : 3;
-    const puntosCorte = ranking[pasan - 1]?.total || 0;
-    
-    let hayEmpate = false;
+    const cupos = calcularCuposCorte(ronda, ranking.length);
+    const puntosCorte = ranking[cupos - 1].total;
+    const primerEmpate = ranking.findIndex(p => p.total === puntosCorte);
+    const participantesEnCorte = ranking.filter(p => p.total === puntosCorte);
+    const hayEmpate = hayEmpateEnCorte(ranking.map((participante) => participante.total), cupos);
 
-    for (let i = 0; i < ranking.length; i++) {
-      const p = ranking[i];
-      if (i >= pasan && p.total === puntosCorte) {
-        hayEmpate = true;
-        await supabase.from("participantes").update({ estado: "desempate" }).eq("id", p.id);
-      } else if (i < pasan) {
-        await supabase.from("participantes").update({ estado: "clasificado" }).eq("id", p.id);
-      } else {
-        await supabase.from("participantes").update({ estado: "eliminado" }).eq("id", p.id);
+    if (hayEmpate) {
+      for (const participante of participantesEnCorte) {
+        await supabase.from("participantes").update({ estado: "desempate" }).eq("id", participante.id).eq("torneo_id", torneoId);
       }
-    }
 
-    if (!hayEmpate) {
-      await supabase.from("estado_concurso").update({ ronda_actual: ronda + 1, participante_actual_id: null }).eq("torneo_id", torneoId);
-      return { avanza: true, empate: false };
-    } else {
-      await supabase.from("estado_concurso").update({ tipo_ronda: 'muerte_subita', participante_actual_id: null }).eq("torneo_id", torneoId);
+      for (const participante of ranking) {
+        if (participante.total === puntosCorte) continue;
+        const posicion = ranking.findIndex(p => p.id === participante.id);
+        const estado = posicion < primerEmpate ? "clasificado" : "eliminado";
+        await supabase.from("participantes").update({ estado }).eq("id", participante.id).eq("torneo_id", torneoId);
+      }
+
+      await supabase.from("estado_concurso").update({
+        tipo_ronda: "muerte_subita",
+        participante_actual_id: null,
+        votacion_abierta: false,
+      }).eq("torneo_id", torneoId);
       return { avanza: false, empate: true };
     }
+
+    for (let i = 0; i < ranking.length; i++) {
+      const estado = i < cupos ? "clasificado" : "eliminado";
+      await supabase.from("participantes").update({ estado }).eq("id", ranking[i].id).eq("torneo_id", torneoId);
+    }
+
+    if (ronda === 3) {
+      const { error: errorEstado } = await supabase.from("estado_concurso").update({
+        ronda_actual: 3,
+        tipo_ronda: "regular",
+        participante_actual_id: null,
+        votacion_abierta: false,
+      }).eq("torneo_id", torneoId);
+      if (errorEstado) throw new Error(errorEstado.message);
+      const { error: errorTorneo } = await supabase.from("torneos")
+        .update({ estado: "finalizado" })
+        .eq("id", torneoId);
+      if (errorTorneo) throw new Error(errorTorneo.message);
+      await evaluacionApi.generarSecuenciaResultados(torneoId, 3);
+      return { avanza: false, finalizado: true, empate: false };
+    }
+
+    await supabase.from("estado_concurso").update({
+      ronda_actual: ronda + 1,
+      tipo_ronda: "regular",
+      participante_actual_id: null,
+      votacion_abierta: false,
+    }).eq("torneo_id", torneoId);
+    return { avanza: true, finalizado: false, empate: false };
   },
 
   generarSecuenciaResultados: async (torneoId: string, ronda: number) => {
-    const { data: clasificacion } = await supabase.from("participantes").select(`*, evaluaciones (criterios)`).eq("torneo_id", torneoId).neq("estado", "desempate");
-    if (!clasificacion) return;
+    const { data: clasificacion, error } = await supabase
+      .from("participantes")
+      .select(`*, evaluaciones (criterios, palabra_id)`)
+      .eq("torneo_id", torneoId)
+      .neq("estado", "desempate");
+    if (error) throw new Error(error.message);
+    if (!clasificacion) throw new Error("No se pudieron cargar los resultados del torneo");
 
-    const res = clasificacion.map((p) => {
+    let elegibles = clasificacion;
+    if (ronda < 3) {
+      const nivel = obtenerNivelRonda(ronda);
+      const { data: palabras, error: errorPalabras } = await supabase
+        .from("vocabulario")
+        .select("id")
+        .eq("torneo_id", torneoId)
+        .eq("nivel_mcer", nivel);
+      if (errorPalabras) throw new Error(errorPalabras.message);
+
+      const palabrasDelNivel = new Set((palabras ?? []).map((palabra) => palabra.id));
+      elegibles = clasificacion.filter((participante) =>
+        participante.evaluaciones?.some(
+          (evaluacion: { palabra_id: string }) => palabrasDelNivel.has(evaluacion.palabra_id),
+        )
+      );
+    } else {
+      elegibles = clasificacion.filter((participante) => participante.estado === "clasificado");
+    }
+
+    const res = elegibles.map((p) => {
       const votos = p.evaluaciones || [];
-      const puntajeTotal = votos.reduce((acc: number, v: any) => acc + (v.criterios.deletreo || 0) + (v.criterios.pronunciacion || 0) + (v.criterios.fluidez || 0), 0);
+      const puntajeTotal = votos.reduce(
+        (acc: number, voto: { criterios: Record<string, unknown> }) => acc + sumarCriterios(voto.criterios),
+        0,
+      );
       return { participante: p, puntajeTotal };
     }).sort((a, b) => b.puntajeTotal - a.puntajeTotal);
 
     let secuencia: string[] = [];
     if (ronda === 3) {
-      const top3 = res.slice(0, 3);
-      secuencia = [...top3].reverse().map(r => r.participante.nombre);
+      secuencia = [...res.slice(0, 3)].reverse().map((r) => r.participante.nombre);
     } else {
       const pasan = ronda === 1 ? Math.ceil(res.length / 3) : 3;
-      secuencia = res.slice(pasan).map(r => r.participante.nombre);
+      secuencia = res
+        .slice(pasan)
+        .filter((r) => r.participante.estado === "eliminado")
+        .map((r) => r.participante.nombre);
     }
 
-    await supabase.from("estado_concurso").update({
-      secuencia_resultados: secuencia, indice_secuencia: 0, mostrando_resultados: true, participante_actual_id: null, votacion_abierta: false
+    const { error: errorEstado } = await supabase.from("estado_concurso").update({
+      secuencia_resultados: secuencia,
+      indice_secuencia: 0,
+      mostrando_resultados: secuencia.length > 0,
+      participante_actual_id: null,
+      votacion_abierta: false,
     }).eq("torneo_id", torneoId);
+    if (errorEstado) throw new Error(errorEstado.message);
   },
 
   resolverDesempateAutomatico: async (torneoId: string) => {
+    const { data: estado, error: errorEstado } = await supabase.from("estado_concurso")
+      .select("ronda_actual")
+      .eq("torneo_id", torneoId)
+      .single();
+    if (errorEstado) throw new Error(errorEstado.message);
+
     const { data: empatados } = await supabase.from("participantes").select("id, nombre").eq("torneo_id", torneoId).eq("estado", "desempate");
     const { data: evaluaciones } = await supabase.from("evaluaciones").select("*").eq("torneo_id", torneoId);
     
@@ -234,6 +362,13 @@ export const evaluacionApi = {
     if (restantes && restantes.length === 1) {
       await supabase.from("participantes").update({ estado: "clasificado" }).eq("id", restantes[0].id);
       await supabase.from("estado_concurso").update({ tipo_ronda: 'regular', participante_actual_id: null, votacion_abierta: false }).eq("torneo_id", torneoId);
+      if (estado.ronda_actual === 3) {
+        const { error: errorTorneo } = await supabase.from("torneos")
+          .update({ estado: "finalizado" })
+          .eq("id", torneoId);
+        if (errorTorneo) throw new Error(errorTorneo.message);
+      }
+      await evaluacionApi.generarSecuenciaResultados(torneoId, estado.ronda_actual);
     } else if (restantes && restantes.length > 1) {
       await supabase.from("estado_concurso").update({ participante_actual_id: null, votacion_abierta: false }).eq("torneo_id", torneoId);
     }

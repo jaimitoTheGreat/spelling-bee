@@ -4,9 +4,11 @@ import { useForm } from "react-hook-form";
 import { vocabularioApi } from "../../api/vocabulario";
 import { reproducirPalabra } from "../../utils/audio";
 import { parseArchivo } from "../../utils/fileParser";
+import type { PalabraImportada } from "../../utils/fileParser";
 import type { NivelDificultad, Palabra } from "../../types"; 
-import { Volume2 } from "lucide-react";
+import { Trash2, Volume2 } from "lucide-react";
 import { useTorneo } from "../../context/ToneoContext";
+import { descargarRespaldo } from "../../utils/backup";
 
 const LIMIT = 10;
 
@@ -21,6 +23,7 @@ export function VocabularioPage() {
   const [modalImportar, setModalImportar] = useState(false);
   const [archivo, setArchivo] = useState<File | null>(null);
   const [importando, setImportando] = useState(false);
+  const [palabraEliminando, setPalabraEliminando] = useState<string | null>(null);
 
   const deferredSearch = useDeferredValue(search);
 
@@ -49,7 +52,7 @@ export function VocabularioPage() {
   });
 
   const importarMutation = useMutation({
-    mutationFn: (lista: any[]) => vocabularioApi.importar(torneoActual!.id, lista),
+    mutationFn: (lista: PalabraImportada[]) => vocabularioApi.importar(torneoActual!.id, lista),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["vocabulario"] });
       queryClient.invalidateQueries({ queryKey: ["vocabulario-metricas"] });
@@ -66,7 +69,7 @@ export function VocabularioPage() {
       setImportando(true);
       const palabras = await parseArchivo(archivo);
       if (palabras.length === 0) throw new Error("El archivo está vacío o no tiene el formato correcto.");
-      importarMutation.mutate(palabras as any);
+      importarMutation.mutate(palabras);
     } catch (e: any) {
       alert(e.message || "Error al leer el archivo");
     } finally {
@@ -78,8 +81,34 @@ export function VocabularioPage() {
     reproducirPalabra(p.palabra, p.audio_url);
   };
 
+  const eliminarPalabra = async (palabra: Palabra) => {
+    if (!torneoActual || !window.confirm(`¿Preparar respaldo y eliminar "${palabra.palabra}"?`)) return;
+
+    setPalabraEliminando(palabra.id);
+    try {
+      const respaldo = await vocabularioApi.obtenerRespaldoEliminacion(
+        torneoActual.id,
+        palabra.id
+      );
+      descargarRespaldo(`respaldo-palabra-${palabra.palabra}-${palabra.id}`, respaldo);
+      if (!window.confirm("Se descargó el respaldo JSON. ¿Confirmas el borrado permanente de la palabra?")) return;
+
+      await vocabularioApi.eliminar(torneoActual.id, palabra.id);
+      setPalabraSeleccionada(null);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["vocabulario"] }),
+        queryClient.invalidateQueries({ queryKey: ["vocabulario-metricas", torneoActual.id] }),
+        queryClient.invalidateQueries({ queryKey: ["vocabulario-sin-usar", torneoActual.id] }),
+      ]);
+    } catch (error) {
+      alert(error instanceof Error ? error.message : "No se pudo eliminar la palabra.");
+    } finally {
+      setPalabraEliminando(null);
+    }
+  };
+
   const totalPages = lista?.total ? Math.ceil(lista.total / LIMIT) : 1;
-  const NIVELES: NivelDificultad[] = ["Fácil", "Medio", "Difícil"];
+  const NIVELES: NivelDificultad[] = ["Fácil", "Media", "Difícil"];
 
   return (
     <div className="space-y-6 relative animate-fade-in">
@@ -151,9 +180,20 @@ export function VocabularioPage() {
                     <span className={`sb-chip ${p.usado ? 'sb-chip-patina' : ''}`}>{p.usado ? 'Utilizada' : 'Sin usar'}</span>
                   </td>
                   <td className="p-4 text-right">
-                    <button onClick={(e) => { e.stopPropagation(); handleReproducir(p); }} className="sb-link flex items-center gap-1 justify-end ml-auto">
-                      <Volume2 size={16} /> Escuchar
-                    </button>
+                    <div className="flex items-center justify-end gap-4">
+                      <button onClick={(e) => { e.stopPropagation(); handleReproducir(p); }} className="sb-link flex items-center gap-1">
+                        <Volume2 size={16} /> Escuchar
+                      </button>
+                      <button
+                        onClick={(e) => { e.stopPropagation(); void eliminarPalabra(p); }}
+                        disabled={p.usado || palabraEliminando === p.id}
+                        className="sb-link flex items-center gap-1 text-[var(--vermilion)] disabled:opacity-40"
+                        title={p.usado ? "Las palabras utilizadas se conservan en el historial" : "Descarga un respaldo antes de eliminar"}
+                      >
+                        <Trash2 size={16} />
+                        {palabraEliminando === p.id ? "Eliminando..." : "Eliminar"}
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -203,7 +243,7 @@ export function VocabularioPage() {
             <h2 className="text-xl font-semibold sb-champagne mb-2">Importar Vocabulario</h2>
             <p className="text-sm text-[var(--muted)] mb-6">
               Sube un archivo CSV, Excel, Word o JSON. Columnas requeridas: <br/>
-              <code className="text-xs text-[var(--gold)]">palabra</code>, <code className="text-xs text-[var(--gold)]">ipa</code>, <code className="text-xs text-[var(--gold)]">nivel_mcer</code> (Fácil, Medio, etc).
+              <code className="text-xs text-[var(--gold)]">palabra</code>, <code className="text-xs text-[var(--gold)]">ipa</code>, <code className="text-xs text-[var(--gold)]">nivel_mcer</code> (Fácil, Media o Difícil).
             </p>
             <input type="file" accept=".json,.csv,.xlsx,.xls,.docx" onChange={(e) => setArchivo(e.target.files?.[0] || null)} className="sb-input mb-6 file:mr-4 file:py-2 file:px-4 file:rounded file:border-0 file:text-sm file:font-semibold file:bg-[var(--gold)] file:text-[var(--ink)] hover:file:bg-[var(--gold-rich)] cursor-pointer" />
             <div className="flex justify-end gap-2">

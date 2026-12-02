@@ -1,9 +1,10 @@
 import { http, HttpResponse } from "msw";
 
 export const handlers = [
-  http.post("/api/auth/login", async ({ request }) => {
+  http.post("*/api/auth/login", async ({ request }) => {
     const body = (await request.json()) as { email: string; password: string };
-    if (body.email === "admin@nova.edu" && body.password === "secret123") {
+    const dominiosPermitidos = ["admin@nova.edu", "admin@novauniversitas.edu.mx"];
+    if (dominiosPermitidos.includes(body.email) && body.password === "secret123") {
       return HttpResponse.json({
         user: { id: "1", nombre: "Admin", rol: "organizador" },
       });

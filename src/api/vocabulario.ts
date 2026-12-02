@@ -1,5 +1,14 @@
 import { supabase } from "../lib/supabase";
 import type { Palabra, NivelDificultad } from "../types";
+import type { PalabraImportada } from "../utils/fileParser";
+
+const NIVELES_VALIDOS: NivelDificultad[] = ["Fácil", "Media", "Difícil"];
+
+function validarNivel(nivel: string): asserts nivel is NivelDificultad {
+  if (!NIVELES_VALIDOS.includes(nivel as NivelDificultad)) {
+    throw new Error(`Nivel de vocabulario inválido: ${nivel}`);
+  }
+}
 
 export const vocabularioApi = {
   listar: async (torneoId: string, params: {
@@ -9,7 +18,8 @@ export const vocabularioApi = {
     limit: number;
   }) => {
     let query = supabase.from("vocabulario").select("*", { count: "exact" })
-      .eq("torneo_id", torneoId); // <-- FILTRO
+      .eq("torneo_id", torneoId)
+      .in("nivel_mcer", NIVELES_VALIDOS);
 
     if (params.search) query = query.ilike("palabra", `%${params.search}%`);
     if (params.nivel) query = query.eq("nivel_mcer", params.nivel);
@@ -26,7 +36,10 @@ export const vocabularioApi = {
   },
 
   obtenerMetricas: async (torneoId: string) => {
-    const { data, error } = await supabase.from("vocabulario").select("usado").eq("torneo_id", torneoId);
+    const { data, error } = await supabase.from("vocabulario")
+      .select("usado")
+      .eq("torneo_id", torneoId)
+      .in("nivel_mcer", NIVELES_VALIDOS);
     if (error) throw new Error(error.message);
 
     return {
@@ -37,6 +50,7 @@ export const vocabularioApi = {
   },
 
   crear: async (torneoId: string, palabra: Omit<Palabra, "id" | "created_at" | "usado">) => {
+    validarNivel(palabra.nivel_mcer);
     const { error } = await supabase.from("vocabulario").insert([{ 
       ...palabra, 
       usado: false,
@@ -45,10 +59,52 @@ export const vocabularioApi = {
     if (error) throw new Error(error.message);
   },
 
-  importar: async (torneoId: string, lista: Omit<Palabra, "id" | "created_at" | "usado">[]) => {
+  importar: async (torneoId: string, lista: PalabraImportada[]) => {
+    lista.forEach((palabra) => validarNivel(palabra.nivel_mcer));
     const { error } = await supabase.from("vocabulario").insert(
-      lista.map(p => ({ ...p, usado: false, torneo_id: torneoId }))
+      lista.map(p => ({ ...p, audio_url: p.audio_url ?? null, usado: false, torneo_id: torneoId }))
     );
+    if (error) throw new Error(error.message);
+  },
+
+  obtenerRespaldoEliminacion: async (torneoId: string, palabraId: string) => {
+    const { data: palabra, error } = await supabase.from("vocabulario")
+      .select("*")
+      .eq("id", palabraId)
+      .eq("torneo_id", torneoId)
+      .single();
+    if (error) throw new Error(error.message);
+    if (palabra.usado) {
+      throw new Error("La palabra ya fue utilizada y no se puede eliminar.");
+    }
+
+    const { data: estado, error: errorEstado } = await supabase.from("estado_concurso")
+      .select("palabra_actual_id")
+      .eq("torneo_id", torneoId)
+      .maybeSingle();
+    if (errorEstado) throw new Error(errorEstado.message);
+    if (estado?.palabra_actual_id === palabraId) {
+      throw new Error("No se puede eliminar la palabra asignada al turno actual.");
+    }
+
+    const { data: evaluaciones, error: errorEvaluaciones } = await supabase.from("evaluaciones")
+      .select("id")
+      .eq("palabra_id", palabraId)
+      .eq("torneo_id", torneoId)
+      .limit(1);
+    if (errorEvaluaciones) throw new Error(errorEvaluaciones.message);
+    if ((evaluaciones ?? []).length > 0) {
+      throw new Error("La palabra tiene evaluaciones históricas y no se puede eliminar.");
+    }
+
+    return { palabra };
+  },
+
+  eliminar: async (torneoId: string, palabraId: string): Promise<void> => {
+    const { error } = await supabase.rpc("eliminar_palabra", {
+      p_torneo_id: torneoId,
+      p_palabra_id: palabraId,
+    });
     if (error) throw new Error(error.message);
   },
 };

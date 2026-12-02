@@ -52,4 +52,36 @@ export const juecesApi = {
     const { error } = await supabase.from("jueces").update({ estado: nuevoEstado }).eq("id", id);
     if (error) throw new Error(error.message);
   },
+
+  obtenerRespaldoEliminacion: async (torneoId: string, juezId: string) => {
+    const { data: juez, error } = await supabase.from("jueces")
+      .select("*")
+      .eq("id", juezId)
+      .eq("torneo_id", torneoId)
+      .single();
+    if (error) throw new Error(error.message);
+    if (juez.estado !== "inactivo") {
+      throw new Error("Desactiva el juez antes de eliminarlo.");
+    }
+
+    const { data: votos, error: errorVotos } = await supabase.from("evaluaciones")
+      .select("id")
+      .eq("juez_id", juezId)
+      .eq("torneo_id", torneoId)
+      .limit(1);
+    if (errorVotos) throw new Error(errorVotos.message);
+    if ((votos ?? []).length > 0) {
+      throw new Error("El juez tiene votos históricos. Desactívalo para conservarlos.");
+    }
+
+    return { juez };
+  },
+
+  eliminar: async (torneoId: string, juezId: string): Promise<void> => {
+    const { error } = await supabase.rpc("eliminar_juez", {
+      p_torneo_id: torneoId,
+      p_juez_id: juezId,
+    });
+    if (error) throw new Error(error.message);
+  },
 };

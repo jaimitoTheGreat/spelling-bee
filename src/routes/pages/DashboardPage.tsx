@@ -30,8 +30,12 @@ export function DashboardPage() {
   });
 
   const { data: palabras } = useQuery({
-    queryKey: ["vocabulario-sin-usar", torneoActual?.id],
-    queryFn: () => vocabularioApi.listar(torneoActual!.id, { page: 1, limit: 50 }),
+    queryKey: ["vocabulario-sin-usar", torneoActual?.id, estado?.ronda_actual],
+    queryFn: () => vocabularioApi.listar(torneoActual!.id, {
+      page: 1,
+      limit: 50,
+      nivel: estado?.ronda_actual === 1 ? "Fácil" : estado?.ronda_actual === 2 ? "Media" : "Difícil",
+    }),
     enabled: !!torneoActual && torneoActual.modo_automatizacion === 'manual',
   });
 
@@ -116,6 +120,8 @@ export function DashboardPage() {
       queryClient.invalidateQueries({ queryKey: ["estado-concurso"] });
       queryClient.invalidateQueries({ queryKey: ["empatados"] });
       queryClient.invalidateQueries({ queryKey: ["clasificacion"] });
+      queryClient.invalidateQueries({ queryKey: ["torneos"] });
+      queryClient.invalidateQueries({ queryKey: ["torneos-ganadores"] });
       
       if (data?.empate) {
         alert("Se ha detectado un empate. Muerte Súbita activada. Inicia el turno del primer empatado.");
@@ -131,6 +137,8 @@ export function DashboardPage() {
       queryClient.invalidateQueries({ queryKey: ["estado-concurso"] });
       queryClient.invalidateQueries({ queryKey: ["empatados"] });
       queryClient.invalidateQueries({ queryKey: ["clasificacion"] });
+      queryClient.invalidateQueries({ queryKey: ["torneos"] });
+      queryClient.invalidateQueries({ queryKey: ["torneos-ganadores"] });
     }
   });
 
@@ -157,13 +165,17 @@ export function DashboardPage() {
 
   const juecesActivos = jueces?.filter(j => j.estado === "activo") || [];
   const votosRecibidos = votosTurno?.length || 0;
-  const votacionCompleta = votosRecibidos >= juecesActivos.length && juecesActivos.length > 0;
+  const idsJuecesActivos = new Set(juecesActivos.map(j => j.id));
+  const idsQueYaVotaron = votosTurno?.map(v => v.juez_id) || [];
+  const juecesFaltantes = juecesActivos.filter(j => !idsQueYaVotaron.includes(j.id));
+  const votosValidos = idsQueYaVotaron.filter(id => idsJuecesActivos.has(id)).length;
+  const votacionCompleta =
+    juecesActivos.length > 0 &&
+    juecesFaltantes.length === 0 &&
+    votosValidos === juecesActivos.length;
   const enEspera = !estado?.participante_actual_id;
   const enTurno = estado?.participante_actual_id && !estado?.votacion_abierta;
   const enMuerteSubita = estado?.tipo_ronda === "muerte_subita";
-
-  const idsQueYaVotaron = votosTurno?.map(v => v.juez_id) || [];
-  const juecesFaltantes = juecesActivos.filter(j => !idsQueYaVotaron.includes(j.id));
 
   let hayEmpateLider = false;
   if (clasificacion && clasificacion.length >= 2) {
@@ -299,7 +311,7 @@ export function DashboardPage() {
                   <div className="space-y-4">
                     <div className={`p-4 rounded border ${votacionCompleta ? 'bg-green-500/10 border-green-500/50' : 'bg-red-500/10 border-red-500/50'}`}>
                       <p className={`text-sm font-bold flex items-center gap-2 ${votacionCompleta ? 'text-green-500' : 'text-red-500'}`}>
-                        {votacionCompleta ? <><CheckCircle2 size={16}/> Votación 100% completada</> : <><Lock size={16}/> Bloqueo de avance activo</>}
+                        {juecesActivos.length === 0 ? <><Lock size={16}/> Bloqueo de avance: no hay jueces activos</> : votacionCompleta ? <><CheckCircle2 size={16}/> Votación 100% completada</> : <><Lock size={16}/> Bloqueo de avance activo</>}
                       </p>
                       <p className="text-xs text-[var(--muted)] mt-1">Votos: {votosRecibidos} / {juecesActivos.length}</p>
                       {!votacionCompleta && juecesFaltantes.length > 0 && <p className="text-xs text-[var(--vermilion)] mt-2">Faltan: {juecesFaltantes.map(j => j.nombre).join(", ")}</p>}

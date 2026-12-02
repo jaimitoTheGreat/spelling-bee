@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { describe, it, expect } from "vitest";
 import { AyudaPage } from "../routes/pages/AyudaPage";
 
-describe("Ayuda y Soporte Técnico - PT-28", () => {
+describe("Ayuda y Soporte Técnico", () => {
   it("debe renderizar el manual de usuario correctamente", () => {
     render(<AyudaPage />);
 

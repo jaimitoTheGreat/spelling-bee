@@ -1,38 +1,30 @@
-import { render, screen } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { describe, it, expect, vi } from "vitest";
+import { screen } from "@testing-library/react";
+import { beforeEach, describe, it, expect, vi } from "vitest";
 import { HistorialActividad } from "../components/HistorialActividad";
+import { renderWithTorneo } from "./renderWithTorneo";
 
-// Mockeamos la API del historial
 const { mockHistorialApi } = vi.hoisted(() => ({
   mockHistorialApi: { listar: vi.fn() }
 }));
 vi.mock("../api/historial", () => ({ historialApi: mockHistorialApi }));
 
-const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+describe("PT-32 [HUS-08, RF-04] Historial del torneo", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
 
-describe("Historial de Actividad - PT-29", () => {
-  it("debe mostrar los eventos cronológicos en la interfaz", async () => {
-    // Simulamos la respuesta de la base de datos
+  it("muestra los eventos en el orden cronológico recibido para el torneo activo", async () => {
     mockHistorialApi.listar.mockResolvedValue([
-      { id: "1", mensaje: "Juez Elvira emitió su voto", tipo: "voto", created_at: new Date().toISOString() },
-      { id: "2", mensaje: "El organizador avanzó al siguiente turno", tipo: "ronda", created_at: new Date().toISOString() }
+      { id: "2", mensaje: "Evento más reciente", tipo: "ronda", created_at: "2026-12-02T10:01:00.000Z" },
+      { id: "1", mensaje: "Evento anterior", tipo: "voto", created_at: "2026-12-02T10:00:00.000Z" },
     ]);
 
-    render(
-      <QueryClientProvider client={queryClient}>
-        <HistorialActividad />
-      </QueryClientProvider>
-    );
+    renderWithTorneo(<HistorialActividad />);
 
-    // Verificamos que el título esté
     expect(screen.getByText("Historial en Vivo")).toBeInTheDocument();
-    
-    // Verificamos que los eventos se hayan pintado
-    const eventoVoto = await screen.findByText("Juez Elvira emitió su voto");
-    const eventoRonda = await screen.findByText("El organizador avanzó al siguiente turno");
-    
-    expect(eventoVoto).toBeInTheDocument();
-    expect(eventoRonda).toBeInTheDocument();
+    const reciente = await screen.findByText("Evento más reciente");
+    const anterior = await screen.findByText("Evento anterior");
+    expect(reciente.compareDocumentPosition(anterior) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(mockHistorialApi.listar).toHaveBeenCalledWith("torneo-prueba");
   });
 });

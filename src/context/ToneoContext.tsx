@@ -4,6 +4,7 @@ export interface Torneo {
   id: string;
   nombre: string;
   anio: number;
+  created_at?: string;
   estado: "activo" | "finalizado";
   modo_automatizacion: "automatico" | "semiautomatico" | "manual";
 }

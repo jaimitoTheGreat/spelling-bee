@@ -113,32 +113,20 @@ Sistema integral de gestión de concurso de deletreo (organizador y jueces).
    VITE_SUPABASE_URL=tu_url
    VITE_SUPABASE_ANON_KEY=tu_publishable_key
 
-# Evidencias de Cierre - Sprint IV
+# Estado de verificación
 
-## 1. Cumplimiento de Criterios de Aceptación
+Los requisitos no funcionales de latencia, operación en LAN, accesibilidad y responsividad no se consideran aprobados por pruebas unitarias. Requieren mediciones y revisión en el entorno de despliegue con los dispositivos y la red previstos.
 
-| Criterio | Descripción | Estado | Evidencia |
-| :--- | :--- | :--- | :--- |
-| **PT-28** | Enlace de Ayuda abre documentación desde cualquier módulo. | ✅ Completado | `AppLayout.tsx` (Sidebar), `AyudaPage.tsx`, prueba `Ayuda.test.tsx`. |
-| **PT-29** | Panel general registra acciones cronológicas sin retrasos. | ✅ Completado | Componente `HistorialActividad.tsx` conectado por WebSockets a Supabase. |
-| **PT-30** | Guía de estilos visuales (tipografías, botones, colores). | ✅ Completado | `kinpaku.css` (Tokens), integración de iconos `lucide-react`. |
+## Pruebas de aceptación automatizadas
 
-## 2. Simulacro de Red Local (5 Jueces)
-Se realizó un simulacro exitoso con un servidor local (`npm run dev -- --host`) y 5 dispositivos conectados a la misma red Wi-Fi.
-- **Latencia de votos:** < 1 segundo (gracias a Supabase Realtime).
-- **Sincronización de Proyección:** El aviso de "Guardar Silencio" y el audio se reprodujeron en tiempo real en la pantalla del auditorio.
-- **Bloqueo del 100%:** El sistema impidió avanzar de turno hasta que los 5 dispositivos emitieron su voto.
+Los casos de trazabilidad PT-01 a PT-32 están identificados en `src/test` y relacionados con sus HUS, RF o RIU. Ejecuta la suite con:
 
-## 3. Auditoría de Usabilidad y Responsividad
-- **Computadora:** Interfaz fluida, menú lateral fijo, tablas con scroll independiente.
-- **Tablet / Celular:** El menú lateral se transforma en un menú "hamburguesa" (drawer). Los botones de la rúbrica del juez (0-3) se apilan en formato de cuadrícula para facilitar el toque con el dedo.
-- **Proyector:** La vista de proyección pública escala dinámicamente (`text-9xl`) para que el nombre del alumno y los avisos sean legibles desde el fondo del auditorio.
+```bash
+npm test -- --run
+```
 
-## Checklist de Aceptación (Sprint V-1)
-- [x] **PT-31**: Institución registrada y editable en participantes.
-- [x] **PT-32**: Torneo configurado en 3 rondas fijas (Fácil, Media, Difícil) con bloqueo inicial.
-- [x] **PT-33**: Orden de participación aleatorio y palabras sorteadas por nivel de ronda.
-- [x] **PT-34**: Cálculo del corte de 1/3, Top 3 y activación selectiva de Muerte Súbita solo para empatados.
-- [x] **PT-35**: Proyección uno por uno de eliminados y Top 3 final.
-- [x] **PT-36**: Logo institucional "Spelling Bee - Centro de Lenguas" visible en todas las vistas, tamaño de tipografía ampliado en paneles.
-- [x] **PT-37**: Pantalla de Muerte Súbita rediseñada con estilo oscuro (Barlow Condensed) y temporizador.
+Los requisitos de latencia, operación en LAN y responsividad deben validarse además en el entorno de despliegue; los tests unitarios no demuestran por sí solos esos criterios no funcionales.
+
+## Operación y validación no funcional
+
+Consulta [la guía de validación, respaldo y despliegue](docs/validacion-no-funcional.md). Las mediciones LAN y la auditoría WCAG 2.1 AA siguen pendientes de ejecutarse en el entorno real.

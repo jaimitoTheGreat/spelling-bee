@@ -8,9 +8,8 @@ export interface Usuario {
   torneo_id?: string;
 }
 
-export type NivelMCER = 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2';
-export type NivelDificultad = 'Fácil' | 'Medio' | 'Difícil';
-export type EstadoParticipante = 'activo' | 'clasificado' | 'eliminado';
+export type NivelDificultad = 'Fácil' | 'Media' | 'Difícil';
+export type EstadoParticipante = 'activo' | 'clasificado' | 'eliminado' | 'desempate';
 
 export interface Juez {
   id: string;
@@ -24,6 +23,7 @@ export interface Participante {
   id: string;
   nombre: string;
   institucion: string;
+  nivel_academico: string;
   estado: EstadoParticipante;
   orden_participacion: number;
   created_at: string;
