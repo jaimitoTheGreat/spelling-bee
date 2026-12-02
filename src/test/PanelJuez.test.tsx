@@ -1,83 +1,90 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { PanelJuezPage } from "../routes/pages/PanelJuezPage";
 
-// ✅ vi.hoisted se ejecuta ANTES de los imports, evitando el ReferenceError
-const { mockEvaluacionApi } = vi.hoisted(() => {
-  return {
-    mockEvaluacionApi: {
-      obtenerEstado: vi.fn(),
-      obtenerMiVoto: vi.fn(),
-      guardarVoto: vi.fn(),
-    },
-  };
-});
+const { mockEvaluacionApi } = vi.hoisted(() => ({
+  mockEvaluacionApi: {
+    obtenerEstado: vi.fn(),
+    obtenerMiVoto: vi.fn(),
+    guardarVoto: vi.fn(),
+  },
+}));
 
-// ✅ La fábrica ahora sí puede referenciar la variable hoisteada
-vi.mock("../api/evaluacion", () => ({ evaluacionApi: mockEvaluacionApi }));
+vi.mock("../api/evaluacion", () => ({
+  evaluacionApi: mockEvaluacionApi,
+}));
+
 vi.mock("../auth/AuthContext", () => ({
   useAuth: () => ({
-    user: { id: "1", nombre: "Juez", rol: "juez" },
+    user: {
+      id: "1",
+      nombre: "Juez",
+      rol: "juez",
+      torneo_id: "torneo-prueba",
+    },
     logout: vi.fn(),
   }),
 }));
 
-const queryClient = new QueryClient({
-  defaultOptions: { queries: { retry: false } },
-});
-
 describe("Panel del Juez - Bloqueo de Votación", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-  });
-
-  it("debe deshabilitar los botones de la rúbrica si la votación está cerrada", async () => {
-    mockEvaluacionApi.obtenerEstado.mockResolvedValue({
-      participante_actual_id: "123",
-      palabra_actual_id: "456",
-      votacion_abierta: false,
-      participante: { nombre: "Ana", institucion: "UNAM" },
-      palabra: { palabra: "necessary", ipa: "/IPA/" },
-    });
     mockEvaluacionApi.obtenerMiVoto.mockResolvedValue(null);
-
-    render(
-      <QueryClientProvider client={queryClient}>
-        <MemoryRouter>
-          <PanelJuezPage />
-        </MemoryRouter>
-      </QueryClientProvider>
-    );
-
-    await waitFor(() => {
-      const botones = screen.getAllByRole("button", { name: /^[0-3]$/ });
-      expect(botones[0]).toBeDisabled();
-    });
   });
 
-  it("debe habilitar los botones si la votación está abierta", async () => {
-    mockEvaluacionApi.obtenerEstado.mockResolvedValue({
-      participante_actual_id: "123",
-      palabra_actual_id: "456",
-      votacion_abierta: true,
-      participante: { nombre: "Ana", institucion: "UNAM" },
-      palabra: { palabra: "necessary", ipa: "/IPA/" },
-    });
-    mockEvaluacionApi.obtenerMiVoto.mockResolvedValue(null);
+  it.each([
+    { votacionAbierta: false, deshabilitados: true },
+    { votacionAbierta: true, deshabilitados: false },
+  ])(
+    "habilita la rúbrica según el estado de votación",
+    async ({ votacionAbierta, deshabilitados }) => {
+      mockEvaluacionApi.obtenerEstado.mockResolvedValue({
+        participante_actual_id: "participante-prueba",
+        palabra_actual_id: "palabra-prueba",
+        votacion_abierta: votacionAbierta,
+        tipo_ronda: "regular",
+        ronda_actual: 1,
+        updated_at: new Date().toISOString(),
+        participante: {
+          nombre: "Ana",
+          institucion: "UNAM",
+        },
+        palabra: {
+          palabra: "necessary",
+          ipa: "/IPA/",
+          audio_url: null,
+        },
+      });
 
-    render(
-      <QueryClientProvider client={queryClient}>
-        <MemoryRouter>
-          <PanelJuezPage />
-        </MemoryRouter>
-      </QueryClientProvider>
-    );
+      const queryClient = new QueryClient({
+        defaultOptions: {
+          queries: { retry: false },
+        },
+      });
 
-    await waitFor(() => {
-      const botones = screen.getAllByRole("button", { name: /^[0-3]$/ });
-      expect(botones[0]).not.toBeDisabled();
-    });
-  });
+      render(
+        <QueryClientProvider client={queryClient}>
+          <MemoryRouter>
+            <PanelJuezPage />
+          </MemoryRouter>
+        </QueryClientProvider>
+      );
+
+      const botonesCero = await screen.findAllByRole("button", {
+        name: "0",
+      });
+
+      expect(botonesCero).toHaveLength(3);
+
+      for (const boton of botonesCero) {
+        if (deshabilitados) {
+          expect(boton).toBeDisabled();
+        } else {
+          expect(boton).toBeEnabled();
+        }
+      }
+    }
+  );
 });

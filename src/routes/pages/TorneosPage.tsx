@@ -86,8 +86,8 @@ export function TorneosPage() {
       <main className="flex-1 w-full max-w-7xl mx-auto p-4 md:p-8 flex flex-col gap-6">
         
         <div className="animate-slide-down">
-          <h1 className="sb-display text-3xl md:text-4xl sb-champagne">Torneos Disponibles</h1>
-          <p className="sb-mono sb-faint mt-1">Selecciona un torneo para administrar o crea uno nuevo</p>
+          <h1 className="sb-display text-3xl md:text-4xl sb-champagne">Concursos Disponibles</h1>
+          <p className="sb-mono sb-faint mt-1">Selecciona un concurso para administrar o crea uno nuevo</p>
         </div>
 
         <div className="bg-[var(--deep)] rounded-2xl border border-[var(--rule)] p-6 md:p-10 shadow-inner animate-fade-in delay-100 opacity-0">
@@ -103,14 +103,14 @@ export function TorneosPage() {
                   <div className="h-20 w-20 rounded-full bg-[var(--lacquer)] flex items-center justify-center mb-4 group-hover:scale-110 transition-transform duration-300 border border-[var(--rule)]">
                     <Plus size={36} className="text-[var(--gold)]" />
                   </div>
-                  <h3 className="text-2xl font-bold sb-champagne mb-2">Crear Nuevo Torneo</h3>
+                  <h3 className="text-2xl font-bold sb-champagne mb-2">Crear Nuevo Concurso</h3>
                   <p className="text-base text-[var(--muted)]">Inicia un concurso para un nuevo año</p>
                 </button>
               ) : (
                 <div className="bg-[var(--raised)] p-6 rounded-xl border-2 border-[var(--gold)] h-auto min-h-[26rem] flex flex-col justify-between animate-scale-in shadow-lg">
                   <div>
                     <h3 className="text-xl font-bold sb-champagne mb-4 flex items-center gap-2">
-                      <Settings size={20} /> Configurar Torneo
+                      <Settings size={20} /> Configurar Concurso
                     </h3>
                     
                     <div className="space-y-3">
@@ -149,7 +149,7 @@ export function TorneosPage() {
                         />
                         <div>
                           <p className="text-sm font-bold text-[var(--champagne)]">Reutilizar vocabulario</p>
-                          <p className="text-xs text-[var(--muted)] mt-1">Copia las palabras del torneo más reciente.</p>
+                          <p className="text-xs text-[var(--muted)] mt-1">Copia las palabras del concurso más reciente.</p>
                         </div>
                       </label>
                     </div>
@@ -185,7 +185,7 @@ export function TorneosPage() {
               </>
             ) : torneos?.length === 0 ? (
               <div className="col-span-full text-center py-12 animate-fade-in delay-300 opacity-0">
-                <p className="text-lg text-[var(--muted)]">No hay torneos anteriores. Crea uno nuevo para empezar.</p>
+                <p className="text-lg text-[var(--muted)]">No hay concursos anteriores. Crea uno nuevo para empezar.</p>
               </div>
             ) : torneos?.map((t, index) => (
               <div

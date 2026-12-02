@@ -50,22 +50,32 @@ export function PanelJuezPage() {
   }, [miVoto, cargadoInicial]);
 
   const enviarMutation = useMutation({
-    mutationFn: () => evaluacionApi.guardarVoto(torneoId!, {
-      juez_id: user!.id,
-      participante_id: estado!.participante_actual_id!,
-      palabra_id: estado!.palabra_actual_id!,
-      criterios: puntos,
-      enviado: true,
-    }),
+    mutationFn: () =>
+      evaluacionApi.guardarVoto(torneoId!, {
+        juez_id: user!.id,
+        participante_id: estado!.participante_actual_id!,
+        palabra_id: estado!.palabra_actual_id!,
+        criterios: puntos,
+        enviado: true,
+      }),
     onSuccess: async () => {
-      await historialApi.registrar(torneoId!, `Juez ${user?.nombre} emitió su voto para ${estado?.participante?.nombre}`, "voto");
-      queryClient.invalidateQueries({ queryKey: ["mi-voto"] });
+      await historialApi.registrar(
+        torneoId!,
+        `Juez ${user?.nombre} emitió su voto para ${estado?.participante?.nombre}`,
+        "voto"
+      );
+
+      await queryClient.invalidateQueries({
+        queryKey: ["mi-voto"],
+      });
+
       setEditando(false);
+      setErrorMsg("");
     },
-    onError: (error: any) => {
+    onError: (error: Error) => {
       console.error(error);
       setErrorMsg(error.message || "Error al guardar el voto");
-    }
+    },
   });
 
   if (isLoading) {

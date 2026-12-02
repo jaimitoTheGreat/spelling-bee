@@ -294,7 +294,7 @@ export function DashboardPage() {
                   </button>
                 </div>
                 {enTurno ? (
-                  <button className="sb-btn sb-btn-secondary w-full" onClick={() => finalizarMutation.mutate()}><Square size={16} className="mr-2"/> Finalizar Voto</button>
+                  <button className="sb-btn sb-btn-secondary w-full" onClick={() => finalizarMutation.mutate()}><Square size={16} className="mr-2"/> Finalizar Turno</button>
                 ) : (
                   <div className="space-y-4">
                     <div className={`p-4 rounded border ${votacionCompleta ? 'bg-green-500/10 border-green-500/50' : 'bg-red-500/10 border-red-500/50'}`}>
