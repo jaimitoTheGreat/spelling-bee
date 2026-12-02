@@ -24,7 +24,6 @@ export interface Participante {
   id: string;
   nombre: string;
   institucion: string;
-  nivel_mcer: NivelMCER;
   estado: EstadoParticipante;
   orden_participacion: number;
   created_at: string;

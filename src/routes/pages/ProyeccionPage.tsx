@@ -142,7 +142,7 @@ export function ProyeccionPage() {
         </h2>
         
         <p className="text-lg md:text-2xl lg:text-3xl sb-muted mb-8 md:mb-12 animate-slide-up delay-100">
-          {estado.participante?.institucion} · Nivel {estado.participante?.nivel_mcer}
+          {estado.participante?.institucion}
         </p>
 
         {!estado.votacion_abierta ? (

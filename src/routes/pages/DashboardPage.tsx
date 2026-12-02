@@ -12,7 +12,7 @@ import { useTorneo } from "../../context/ToneoContext";
 import { supabase } from "../../lib/supabase";
 
 export function DashboardPage() {
-  const { torneoActual } = useTorneo();
+  const { torneoActual, setTorneoActual } = useTorneo();
   const queryClient = useQueryClient();
   const [participanteSel, setParticipanteSel] = useState("");
   const [palabraSel, setPalabraSel] = useState("");
@@ -118,7 +118,7 @@ export function DashboardPage() {
       queryClient.invalidateQueries({ queryKey: ["clasificacion"] });
       
       if (data?.empate) {
-        alert("⚠️ Se ha detectado un empate. Muerte Súbita activada. Inicia el turno del primer empatado.");
+        alert("Se ha detectado un empate. Muerte Súbita activada. Inicia el turno del primer empatado.");
       } else {
         alert("Ronda procesada. Ve a la pantalla de proyección para ver los resultados.");
       }
@@ -131,6 +131,19 @@ export function DashboardPage() {
       queryClient.invalidateQueries({ queryKey: ["estado-concurso"] });
       queryClient.invalidateQueries({ queryKey: ["empatados"] });
       queryClient.invalidateQueries({ queryKey: ["clasificacion"] });
+    }
+  });
+
+    const cambiarModoMutation = useMutation({
+    mutationFn: async (nuevoModo: string) => {
+      const { error } = await supabase.from("torneos").update({ modo_automatizacion: nuevoModo }).eq("id", torneoActual!.id);
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: (_, nuevoModo) => {
+      if (torneoActual) {
+        const torneoActualizado = { ...torneoActual, modo_automatizacion: nuevoModo as any };
+        setTorneoActual(torneoActualizado); // Actualiza el contexto global
+      }
     }
   });
 
@@ -160,7 +173,7 @@ export function DashboardPage() {
   const exportarCSV = () => {
     if (!clasificacion || clasificacion.length === 0) return;
     const headers = ["Posicion", "Nombre", "Institucion", "Nivel", "Puntos Totales"];
-    const filas = clasificacion.map((res, idx) => [idx + 1, res.participante.nombre, res.participante.institucion, res.participante.nivel_mcer, res.puntajeTotal]);
+    const filas = clasificacion.map((res, idx) => [idx + 1, res.participante.nombre, res.participante.institucion, res.puntajeTotal]);
     const csvContent = [headers, ...filas].map(e => e.join(",")).join("\n");
     const blob = new Blob(["\uFEFF" + csvContent], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
@@ -179,10 +192,24 @@ export function DashboardPage() {
           <h1 className="sb-display text-3xl sb-champagne">Control de Turnos</h1>
           <p className="sb-mono sb-faint mt-1">Panel General en Tiempo Real</p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <a href="/proyeccion" target="_blank" rel="noreferrer" className="sb-btn sb-btn-secondary sb-btn-sm flex-1 sm:flex-none">
+        <div className="flex flex-wrap gap-2 items-center">
+          <a href="/proyeccion" target="_blank" rel="noreferrer" className="sb-btn sb-btn-secondary sb-btn-sm">
             <MonitorPlay size={16} className="mr-2"/> Proyección
           </a>
+          
+          {/* SELECTOR DE MODALIDAD */}
+          <div className="flex items-center gap-2 bg-[var(--deep)] px-3 py-1.5 rounded-md border border-[var(--rule)]">
+            <span className="text-xs font-bold text-[var(--faint)] uppercase">Modo:</span>
+            <select 
+              className="bg-transparent text-sm font-bold text-[var(--gold)] outline-none cursor-pointer"
+              value={torneoActual?.modo_automatizacion || 'semiautomatico'}
+              onChange={(e) => cambiarModoMutation.mutate(e.target.value)}
+            >
+              <option value="automatico">Automático</option>
+              <option value="semiautomatico">Semiautomático</option>
+              <option value="manual">Manual</option>
+            </select>
+          </div>
         </div>
       </div>
 

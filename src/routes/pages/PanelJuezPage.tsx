@@ -138,11 +138,6 @@ export function PanelJuezPage() {
               <div className="flex h-32 w-32 items-center justify-center rounded-xl text-5xl font-black shrink-0" style={{ background: "var(--gold)", color: "var(--ink)" }}>
                 {estado.participante?.nombre.substring(0, 2).toUpperCase()}
               </div>
-              <div className="text-center sm:text-left">
-                <h1 className="sb-display text-4xl md:text-5xl text-[var(--champagne)] leading-tight mb-2">{estado.participante?.nombre}</h1>
-                <p className="text-lg text-[var(--muted)]">{estado.participante?.institucion}</p>
-                <span className="sb-chip sb-chip-gold mt-3 inline-block text-sm px-4 py-1">Nivel {estado.participante?.nivel_mcer}</span>
-              </div>
             </div>
             <div className="sb-inset p-6 md:p-8 relative rounded-xl border border-[var(--rule-gold)] bg-[var(--deep)]">
               <p className="sb-mono text-[var(--faint)] mb-2">Palabra a deletrear</p>
