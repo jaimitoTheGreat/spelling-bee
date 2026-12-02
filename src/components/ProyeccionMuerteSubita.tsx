@@ -30,7 +30,7 @@ export function ProyeccionMuerteSubita({
 
       <div className={styles.layout}>
         <header className={styles.header}>
-          <LogoNova size="sm" />
+          <LogoNova size="sm" lightText />
           <div className={styles.roundInfo}>
             <span className={styles.roundBadge}>MUERTE SÚBITA</span>
             <span className={styles.roundLabel}>

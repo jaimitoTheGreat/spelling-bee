@@ -91,7 +91,7 @@ export function ParticipantesPage() {
   const importarParticipantes = async () => {
     if (!archivoImportar) return;
     if (!torneoActual) {
-      setErrorImportacion("Selecciona un torneo antes de importar participantes.");
+      setErrorImportacion("Selecciona un concurso antes de importar participantes.");
       return;
     }
 

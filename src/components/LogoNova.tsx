@@ -1,6 +1,14 @@
 import logoNova from "../assets/CLogo.png"; // <-- Asegúrate de que la ruta sea correcta
 
-export function LogoNova({ size = "md", vertical = false }: { size?: "sm" | "md" | "lg" | "xl", vertical?: boolean }) {
+export function LogoNova({
+  size = "md",
+  vertical = false,
+  lightText = false,
+}: {
+  size?: "sm" | "md" | "lg" | "xl";
+  vertical?: boolean;
+  lightText?: boolean;
+}) {
   // Definimos los tamaños de letra y del logo según el lugar donde se use
   const textSizes = {
     sm: { title: "text-sm", subtitle: "text-[9px]" },
@@ -24,7 +32,7 @@ export function LogoNova({ size = "md", vertical = false }: { size?: "sm" | "md"
         className={`${logoSizes[size]} w-auto object-contain`} 
       />
       <div>
-        <h1 className={`sb-wordmark ${textSizes[size].title} text-[var(--champagne)] leading-tight`}>
+        <h1 className={`sb-wordmark ${textSizes[size].title} ${lightText ? "text-[#f7f5f2]" : "text-[var(--champagne)]"} leading-tight`}>
           Spelling Bee
         </h1>
         <p className={`${textSizes[size].subtitle} text-[var(--gold)] tracking-widest uppercase font-bold`}>

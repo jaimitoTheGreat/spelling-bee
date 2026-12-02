@@ -148,12 +148,12 @@ export function PanelJuezPage() {
         </div>
       </header>
 
-      <main className="flex-1 p-4 md:p-8 max-w-[1400px] w-full mx-auto grid gap-6 md:grid-cols-2 items-stretch">
+      <main className="flex-1 p-4 md:p-6 max-w-[1400px] w-full mx-auto grid content-start gap-4 md:grid-cols-2 items-start">
         
-        <div className="sb-panel flex flex-col justify-between p-5 md:p-8 animate-slide-up delay-100 opacity-0">
+        <div className="sb-panel h-fit self-start flex flex-col gap-4 p-4 md:p-5 animate-slide-up delay-100 opacity-0">
           <div
             role="status"
-            className={`mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3 font-bold tracking-wider ${
+            className={`flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3 font-bold tracking-wider ${
               estado.tipo_ronda === "muerte_subita"
                 ? "border-[var(--vermilion)] bg-[var(--vermilion)]/15 text-[var(--vermilion)]"
                 : "border-[var(--patina)] bg-[var(--patina)]/10 text-[var(--patina)]"
@@ -169,44 +169,52 @@ export function PanelJuezPage() {
           </div>
 
           <div>
-            <p className="sb-mono text-[var(--faint)] mb-4">Participante en turno</p>
-            <div className="flex flex-col sm:flex-row items-center gap-6 mb-8">
-              <div className="flex h-32 w-32 items-center justify-center rounded-xl text-5xl font-black shrink-0" style={{ background: "var(--gold)", color: "var(--ink)" }}>
+            <p className="sb-mono text-[var(--faint)] mb-3">Participante en turno</p>
+            <div className="flex flex-col sm:flex-row items-center gap-4 mb-4">
+              <div className="flex h-24 w-24 items-center justify-center rounded-xl text-4xl font-black shrink-0" style={{ background: "var(--gold)", color: "var(--ink)" }}>
                 {estado.participante?.nombre.substring(0, 2).toUpperCase()}
               </div>
+              <div className="text-center sm:text-left">
+                <h2 className="text-xl font-semibold text-[var(--champagne)]">
+                  {estado.participante?.nombre ?? "Participante"}
+                </h2>
+                {estado.participante?.institucion && (
+                  <p className="text-sm text-[var(--muted)] mt-1">{estado.participante.institucion}</p>
+                )}
+              </div>
             </div>
-            <div className="sb-inset p-6 md:p-8 relative rounded-xl border border-[var(--rule-gold)] bg-[var(--deep)]">
+            <div className="sb-inset p-4 md:p-5 relative rounded-xl border border-[var(--rule-gold)] bg-[var(--deep)]">
               <p className="sb-mono text-[var(--faint)] mb-2">Palabra a deletrear</p>
-              <div className="flex flex-col sm:flex-row justify-between items-center gap-4">
+              <div className="flex flex-col sm:flex-row justify-between items-center gap-3">
                 <div className="text-center sm:text-left w-full">
                   <p className="sb-display text-6xl md:text-7xl text-[var(--gold)] break-words">{estado.palabra?.palabra}</p>
                   <p className="text-2xl font-mono text-[var(--champagne)] mt-3 opacity-70">{estado.palabra?.ipa}</p>
                 </div>
-                <button onClick={() => reproducirPalabra(estado.palabra!.palabra, estado.palabra!.audio_url)} className="sb-btn sb-btn-secondary flex items-center justify-center shrink-0 w-20 h-20 rounded-full" title="Escuchar pronunciación">
-                  <Volume2 size={40} className="text-[var(--patina)]" />
+                <button onClick={() => reproducirPalabra(estado.palabra!.palabra, estado.palabra!.audio_url)} className="sb-btn sb-btn-secondary flex items-center justify-center shrink-0 w-16 h-16 rounded-full" title="Escuchar pronunciación">
+                  <Volume2 size={32} className="text-[var(--patina)]" />
                 </button>
               </div>
             </div>
           </div>
-          <div className={`mt-6 p-4 rounded-lg flex items-center justify-center gap-3 font-bold border ${!abierta ? 'bg-[var(--vermilion)]/10 border-[var(--vermilion)] text-[var(--vermilion)]' : 'bg-[var(--patina)]/10 border-[var(--patina)] text-[var(--patina)]'}`}>
+          <div className={`p-3 rounded-lg flex items-center justify-center gap-3 font-bold border ${!abierta ? 'bg-[var(--vermilion)]/10 border-[var(--vermilion)] text-[var(--vermilion)]' : 'bg-[var(--patina)]/10 border-[var(--patina)] text-[var(--patina)]'}`}>
             {!abierta ? <><Lock size={24} /> El participante está deletreando. Votación bloqueada.</> : <><CheckCircle size={24} /> Participación finalizada. Puedes emitir tu voto.</>}
           </div>
         </div>
 
-        <div className="sb-panel flex flex-col p-6 md:p-8 bg-[var(--raised)] animate-slide-up delay-200 opacity-0">
-          <div className="mb-6">
+        <div className="sb-panel h-fit self-start flex flex-col p-4 md:p-5 bg-[var(--raised)] animate-slide-up delay-200 opacity-0">
+          <div className="mb-4">
             <h2 className="sb-display text-2xl text-[var(--champagne)]">Rúbrica de Evaluación</h2>
             <p className="sb-mono text-[var(--faint)] mt-1">Asigna un valor de 0 a 3 por criterio</p>
           </div>
-          <div className="flex-1 space-y-6">
+          <div className="space-y-4">
             {CRITERIOS.map(([id, nombre]) => (
-              <div key={id} className="bg-[var(--deep)] p-4 rounded-xl border border-[var(--rule)]">
-                <span className="text-lg font-bold text-[var(--champagne)] block mb-4">{nombre}</span>
-                <div className="grid grid-cols-4 gap-3">
+              <div key={id} className="bg-[var(--deep)] p-3 rounded-xl border border-[var(--rule)]">
+                <span className="text-base font-bold text-[var(--champagne)] block mb-3">{nombre}</span>
+                <div className="grid grid-cols-4 gap-2">
                   {[0, 1, 2, 3].map((p) => (
                     <button
                       key={p}
-                      className={`h-16 md:h-20 rounded-lg text-2xl font-black transition-all ${Number(puntos[id]) === p ? "bg-[var(--gold)] text-[var(--ink)] shadow-lg scale-105 border-2 border-[var(--gold-rich)]" : "bg-[var(--graphite)] text-[var(--champagne)] border border-[var(--rule)] hover:border-[var(--gold)] opacity-80"} disabled:opacity-30 disabled:cursor-not-allowed`}
+                      className={`h-12 md:h-14 rounded-lg text-xl font-black transition-all ${Number(puntos[id]) === p ? "bg-[var(--gold)] text-[var(--ink)] shadow-lg scale-105 border-2 border-[var(--gold-rich)]" : "bg-[var(--graphite)] text-[var(--champagne)] border border-[var(--rule)] hover:border-[var(--gold)] opacity-80"} disabled:opacity-30 disabled:cursor-not-allowed`}
                       disabled={!abierta || votado}
                       onClick={() => setPuntos((prev) => ({ ...prev, [id]: Number(p) }))}
                     >
@@ -217,19 +225,19 @@ export function PanelJuezPage() {
               </div>
             ))}
           </div>
-          <div className="mt-8 pt-6 border-t border-[var(--rule)]">
-            <div className="flex items-center justify-between mb-6">
+          <div className="mt-6 pt-4 border-t border-[var(--rule)]">
+            <div className="flex items-center justify-between mb-4">
               <span className="text-xl font-bold text-[var(--muted)]">Puntaje Total</span>
-              <span className="text-5xl font-black text-[var(--gold)]">{totalSel} <span className="text-2xl text-[var(--faint)]">/ 9</span></span>
+              <span className="text-4xl font-black text-[var(--gold)]">{totalSel} <span className="text-xl text-[var(--faint)]">/ 9</span></span>
             </div>
             {errorMsg && <p className="text-sm text-[var(--vermilion)] font-bold text-center mb-4">{errorMsg}</p>}
             {votado ? (
-              <div className="bg-[var(--patina)]/10 border border-[var(--patina)] p-6 rounded-xl flex flex-col items-center justify-center gap-4">
+              <div className="bg-[var(--patina)]/10 border border-[var(--patina)] p-4 rounded-xl flex flex-col items-center justify-center gap-3">
                 <span className="text-xl font-bold text-[var(--patina)] flex items-center gap-2"><Check size={28} /> Voto Registrado</span>
                 <button className="sb-btn sb-btn-secondary w-full" onClick={() => setEditando(true)}>Corregir mi voto</button>
               </div>
             ) : (
-              <button className="sb-btn sb-btn-primary w-full text-2xl h-20 rounded-xl shadow-xl disabled:opacity-50 disabled:grayscale" disabled={!abierta || !completa || enviarMutation.isPending} onClick={() => enviarMutation.mutate()}>
+              <button className="sb-btn sb-btn-primary w-full text-xl h-16 rounded-xl shadow-xl disabled:opacity-50 disabled:grayscale" disabled={!abierta || !completa || enviarMutation.isPending} onClick={() => enviarMutation.mutate()}>
                 {enviarMutation.isPending ? "Guardando Voto..." : "ENVIAR VOTO OFICIAL"}
               </button>
             )}

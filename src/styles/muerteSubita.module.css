@@ -203,11 +203,12 @@
 }
 
 .footerTitle {
-  color: #d3d0d5;
+  color: #e6c477;
   font-family: "Barlow Condensed", "Arial Narrow", Impact, sans-serif;
   font-weight: 700;
   font-size: clamp(0.75rem, 1.2vw, 1.1rem);
   letter-spacing: 0.08em;
+  text-shadow: 0 0 14px rgba(230, 196, 119, 0.28);
 }
 
 .footerRound {
