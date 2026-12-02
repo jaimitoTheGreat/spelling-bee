@@ -2,7 +2,7 @@ import * as XLSX from "xlsx";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { accesoJuezSchema, loginSchema } from "../schemas/auth";
 import { participanteSchema } from "../schemas/participante";
-import { parseArchivo } from "../utils/fileParser";
+import { parseArchivo, parseJuecesArchivo, parseParticipantesArchivo } from "../utils/fileParser";
 import { calcularCuposCorte, obtenerNivelRonda } from "../api/evaluacion";
 
 const { mockConvertToHtml } = vi.hoisted(() => ({
@@ -139,6 +139,33 @@ describe("Importación Word [HUS-04, RF-10]", () => {
     await expect(parseArchivo(archivo)).resolves.toMatchObject([
       { palabra: "example", ipa: "/ɪɡˈzæmpəl/", nivel_mcer: "Fácil" },
     ]);
+  });
+});
+
+describe("Importación de participantes y jueces", () => {
+  it("parsea participantes CSV con las columnas obligatorias", async () => {
+    const archivo = createFile(
+      "participantes.csv",
+      "nombre,institucion,nivel_academico\nAna López,Nova Universitas,Licenciatura",
+    );
+
+    await expect(parseParticipantesArchivo(archivo)).resolves.toEqual([
+      { nombre: "Ana López", institucion: "Nova Universitas", nivel_academico: "Licenciatura" },
+    ]);
+  });
+
+  it("parsea jueces JSON y rechaza filas con nombre inválido", async () => {
+    const archivo = createFile("jueces.json", JSON.stringify([
+      { nombre: "Juez Principal" },
+    ]));
+    await expect(parseJuecesArchivo(archivo)).resolves.toEqual([
+      { nombre: "Juez Principal" },
+    ]);
+
+    const archivoInvalido = createFile("jueces-invalidos.json", JSON.stringify([
+      { nombre: "Jo" },
+    ]));
+    await expect(parseJuecesArchivo(archivoInvalido)).rejects.toThrow(/Fila 1: El nombre debe tener al menos 3 caracteres/i);
   });
 });
 

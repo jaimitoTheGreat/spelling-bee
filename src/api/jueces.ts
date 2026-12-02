@@ -1,6 +1,33 @@
 import { supabase } from "../lib/supabase";
 import type { Juez, RespuestaCreacionJuez } from "../types";
 
+const CARACTERES_CODIGO = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+function generarCodigoJuez(): string {
+  const valores = crypto.getRandomValues(new Uint8Array(4));
+  const sufijo = Array.from(valores, (valor) => CARACTERES_CODIGO[valor % CARACTERES_CODIGO.length]).join("");
+  return `SB-${sufijo}`;
+}
+
+async function generarCodigoDisponible(codigosEnLote: Set<string>): Promise<string> {
+  for (let intento = 0; intento < 100; intento += 1) {
+    const codigo = generarCodigoJuez();
+    if (codigosEnLote.has(codigo)) continue;
+
+    const { data, error } = await supabase.from("jueces")
+      .select("id")
+      .eq("codigo", codigo)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!data) {
+      codigosEnLote.add(codigo);
+      return codigo;
+    }
+  }
+
+  throw new Error("No se pudo generar un código de juez único. Intenta de nuevo.");
+}
+
 export const juecesApi = {
   listar: async (torneoId: string): Promise<Juez[]> => {
     const { data, error } = await supabase
@@ -23,13 +50,7 @@ export const juecesApi = {
     if (count && count >= 5) throw new Error("Límite de 5 jueces activos alcanzado");
 
     // 2. Generar código único
-    let codigo = "";
-    let existe = true;
-    while (existe) {
-      codigo = `SB-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
-      const { data } = await supabase.from("jueces").select("id").eq("codigo", codigo).maybeSingle();
-      existe = !!data;
-    }
+    const codigo = await generarCodigoDisponible(new Set());
 
     // 3. Crear juez
     const { data, error } = await supabase.from("jueces").insert([{
@@ -41,6 +62,34 @@ export const juecesApi = {
     
     if (error) throw new Error(error.message);
     return { juez: data as Juez, codigo: data.codigo };
+  },
+
+  importar: async (torneoId: string, nombres: string[]): Promise<RespuestaCreacionJuez[]> => {
+    if (nombres.length === 0) throw new Error("No hay jueces para importar.");
+
+    const { count, error: errorConteo } = await supabase.from("jueces")
+      .select("id", { count: "exact", head: true })
+      .eq("torneo_id", torneoId)
+      .eq("estado", "activo");
+    if (errorConteo) throw new Error(errorConteo.message);
+    if ((count ?? 0) + nombres.length > 5) {
+      throw new Error(`El archivo contiene ${nombres.length} jueces, pero solo hay espacio para ${Math.max(0, 5 - (count ?? 0))}.`);
+    }
+
+    const codigosEnLote = new Set<string>();
+    const registros = [];
+    for (const nombre of nombres) {
+      const codigo = await generarCodigoDisponible(codigosEnLote);
+      registros.push({ nombre, codigo, estado: "activo" as const, torneo_id: torneoId });
+    }
+
+    const { data, error } = await supabase.from("jueces").insert(registros).select();
+    if (error) throw new Error(error.message);
+    if (!data || data.length !== registros.length) {
+      throw new Error("No se pudo confirmar la creación de todos los jueces importados.");
+    }
+
+    return (data as Juez[]).map((juez) => ({ juez, codigo: juez.codigo }));
   },
 
   desactivar: async (id: string): Promise<void> => {

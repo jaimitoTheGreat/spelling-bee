@@ -6,6 +6,7 @@ import { crearJuezSchema, type CrearJuezForm } from "../../schemas/juez";
 import { useState } from "react";
 import { useTorneo } from "../../context/ToneoContext"; // <-- Corregido el typo
 import { descargarRespaldo } from "../../utils/backup";
+import { parseJuecesArchivo } from "../../utils/fileParser";
 
 export function JuecesPage() {
   const { torneoActual } = useTorneo();
@@ -13,6 +14,11 @@ export function JuecesPage() {
   const [codigoNuevo, setCodigoNuevo] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState("");
   const [juezEliminando, setJuezEliminando] = useState<string | null>(null);
+  const [modalImportar, setModalImportar] = useState(false);
+  const [archivoImportar, setArchivoImportar] = useState<File | null>(null);
+  const [errorImportacion, setErrorImportacion] = useState("");
+  const [procesandoImportacion, setProcesandoImportacion] = useState(false);
+  const [codigosImportados, setCodigosImportados] = useState<Array<{ nombre: string; codigo: string }> | null>(null);
 
   const { data: jueces, isLoading } = useQuery({
     queryKey: ["jueces", torneoActual?.id],
@@ -33,14 +39,68 @@ export function JuecesPage() {
       queryClient.invalidateQueries({ queryKey: ["jueces", torneoActual?.id] });
       queryClient.invalidateQueries({ queryKey: ["jueces-activos", torneoActual?.id] });
       setCodigoNuevo(data.codigo); 
+      setCodigosImportados(null);
       reset(); 
       setErrorMsg("");
     },
     onError: (error) => setErrorMsg(error.message),
   });
 
+  const importarMutation = useMutation({
+    mutationFn: (nombres: string[]) => juecesApi.importar(torneoActual!.id, nombres),
+    onSuccess: async (creados) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["jueces", torneoActual?.id] }),
+        queryClient.invalidateQueries({ queryKey: ["jueces-activos", torneoActual?.id] }),
+      ]);
+      setCodigosImportados(creados.map(({ juez, codigo }) => ({ nombre: juez.nombre, codigo })));
+      setCodigoNuevo(null);
+      setModalImportar(false);
+      setArchivoImportar(null);
+      setErrorImportacion("");
+    },
+  });
+
   const onSubmit = (data: CrearJuezForm) => {
     crearMutation.mutate(data.nombre);
+  };
+
+  const importarJueces = async () => {
+    if (!archivoImportar) return;
+    if (!torneoActual) {
+      setErrorImportacion("Selecciona un torneo antes de importar jueces.");
+      return;
+    }
+
+    setProcesandoImportacion(true);
+    setErrorImportacion("");
+    try {
+      const jueces = await parseJuecesArchivo(archivoImportar);
+      await importarMutation.mutateAsync(jueces.map((juez) => juez.nombre));
+    } catch (error) {
+      setErrorImportacion(error instanceof Error ? error.message : "No se pudo importar el archivo.");
+    } finally {
+      setProcesandoImportacion(false);
+    }
+  };
+
+  const descargarCsvCodigos = () => {
+    if (!codigosImportados) return;
+    const escapar = (valor: string) => {
+      const seguro = /^[\s]*[=+\-@]/.test(valor) ? `'${valor}` : valor;
+      return `"${seguro.replaceAll('"', '""')}"`;
+    };
+    const lineas = [
+      "nombre,codigo",
+      ...codigosImportados.map(({ nombre, codigo }) => `${escapar(nombre)},${escapar(codigo)}`),
+    ];
+    const archivo = new Blob([`\uFEFF${lineas.join("\r\n")}`], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(archivo);
+    const enlace = document.createElement("a");
+    enlace.href = url;
+    enlace.download = `codigos-jueces-${new Date().toISOString().slice(0, 10)}.csv`;
+    enlace.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 0);
   };
 
   const cambiarEstado = async (id: string, nuevoEstado: "activo" | "inactivo") => {
@@ -80,11 +140,23 @@ export function JuecesPage() {
 
   return (
     <div className="space-y-6 animate-fade-in">
-      <div className="flex justify-between items-end animate-slide-down">
+      <div className="flex flex-col sm:flex-row sm:justify-between sm:items-end gap-4 animate-slide-down">
         <div>
           <h1 className="sb-display text-3xl sb-champagne">Gestión de Jueces</h1>
           <p className="sb-mono sb-faint mt-1">Jueces activos: {activos} / 5</p>
         </div>
+        <button
+          type="button"
+          onClick={() => {
+            setArchivoImportar(null);
+            setErrorImportacion("");
+            setModalImportar(true);
+          }}
+          disabled={!torneoActual}
+          className="sb-btn sb-btn-secondary self-start sm:self-auto"
+        >
+          Importar archivo
+        </button>
       </div>
 
       <div className="sb-panel p-6 animate-slide-up delay-100 opacity-0">
@@ -113,6 +185,43 @@ export function JuecesPage() {
             <button onClick={() => setCodigoNuevo(null)} className="sb-link ml-auto">Cerrar</button>
           </div>
         </div>
+      )}
+
+      {codigosImportados && (
+        <section className="sb-panel p-4" aria-live="polite">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+            <div>
+              <h2 className="text-lg font-semibold sb-champagne">Códigos de acceso generados</h2>
+              <p className="text-sm text-[var(--muted)]">Guarda estos códigos y compártelos con sus jueces.</p>
+            </div>
+            <div className="flex gap-2">
+              <button type="button" onClick={descargarCsvCodigos} className="sb-btn sb-btn-primary sb-btn-sm">
+                Descargar CSV
+              </button>
+              <button type="button" onClick={() => setCodigosImportados(null)} className="sb-btn sb-btn-secondary sb-btn-sm">
+                Cerrar
+              </button>
+            </div>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr>
+                  <th className="p-3 sb-mono sb-faint">Nombre</th>
+                  <th className="p-3 sb-mono sb-faint">Código</th>
+                </tr>
+              </thead>
+              <tbody>
+                {codigosImportados.map(({ nombre, codigo }) => (
+                  <tr key={codigo} className="border-t border-[var(--rule)]">
+                    <td className="p-3">{nombre}</td>
+                    <td className="p-3 font-mono font-bold">{codigo}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
       )}
 
       <div className="sb-panel animate-slide-up delay-200 opacity-0">
@@ -182,6 +291,62 @@ export function JuecesPage() {
           </tbody>
         </table>
       </div>
+
+      {modalImportar && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="importar-jueces-titulo"
+            className="bg-[var(--raised)] p-6 rounded-lg w-full max-w-lg border border-[var(--rule)] animate-scale-in"
+          >
+            <h2 id="importar-jueces-titulo" className="text-xl font-semibold sb-champagne mb-2">
+              Importar jueces
+            </h2>
+            <p className="text-sm text-[var(--muted)] mb-4">
+              Usa CSV, Excel, Word o JSON con la columna requerida:
+              <code className="block text-xs text-[var(--gold)] mt-2">nombre</code>
+              Se importará todo el archivo o ninguno. El torneo permite hasta 5 jueces activos.
+            </p>
+            <label htmlFor="archivo-jueces" className="sb-mono sb-faint mb-2 block">
+              Archivo de jueces
+            </label>
+            <input
+              id="archivo-jueces"
+              type="file"
+              accept=".json,.csv,.xlsx,.xls,.docx"
+              onChange={(event) => {
+                setArchivoImportar(event.target.files?.[0] ?? null);
+                setErrorImportacion("");
+              }}
+              className="sb-input mb-4 file:mr-4 file:py-2 file:px-4 file:rounded file:border-0 file:text-sm file:font-semibold file:bg-[var(--gold)] file:text-[var(--ink)] cursor-pointer"
+            />
+            {errorImportacion && <p role="alert" className="text-sm text-[var(--vermilion)] mb-4">{errorImportacion}</p>}
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setModalImportar(false);
+                  setArchivoImportar(null);
+                  setErrorImportacion("");
+                }}
+                disabled={procesandoImportacion || importarMutation.isPending}
+                className="sb-btn sb-btn-secondary"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={() => void importarJueces()}
+                disabled={!archivoImportar || !torneoActual || procesandoImportacion || importarMutation.isPending}
+                className="sb-btn sb-btn-primary"
+              >
+                {procesandoImportacion || importarMutation.isPending ? "Importando..." : "Importar"}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
     </div>
   );
 }

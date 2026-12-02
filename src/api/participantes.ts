@@ -60,6 +60,34 @@ export const participantesApi = {
     return data;
   },
 
+  importar: async (
+    torneoId: string,
+    participantes: Pick<Participante, "nombre" | "institucion" | "nivel_academico">[]
+  ): Promise<number> => {
+    if (participantes.length === 0) throw new Error("No hay participantes para importar.");
+
+    const { data: ultimo, error: errorOrden } = await supabase
+      .from("participantes")
+      .select("orden_participacion")
+      .eq("torneo_id", torneoId)
+      .order("orden_participacion", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (errorOrden) throw new Error(errorOrden.message);
+
+    const ordenInicial = ultimo?.orden_participacion ?? 0;
+    const registros = participantes.map((participante, index) => ({
+      ...participante,
+      estado: "activo" as const,
+      orden_participacion: ordenInicial + index + 1,
+      torneo_id: torneoId,
+    }));
+    const { error } = await supabase.from("participantes").insert(registros);
+    if (error) throw new Error(error.message);
+
+    return registros.length;
+  },
+
     actualizarOrden: async (id: string, nuevoOrden: number) => {
     const { error } = await supabase.from("participantes").update({ orden_participacion: nuevoOrden }).eq("id", id);
     if (error) throw new Error(error.message);

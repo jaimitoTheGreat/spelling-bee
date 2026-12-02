@@ -7,6 +7,7 @@ import { participanteSchema, type ParticipanteForm } from "../../schemas/partici
 import type { EstadoParticipante, Participante } from "../../types";
 import { useTorneo } from "../../context/ToneoContext";
 import { descargarRespaldo } from "../../utils/backup";
+import { parseParticipantesArchivo, type ParticipanteImportado } from "../../utils/fileParser";
 
 const LIMIT = 10;
 
@@ -18,6 +19,10 @@ export function ParticipantesPage() {
   const [search, setSearch] = useState("");
   const [filtroEstado, setFiltroEstado] = useState<EstadoParticipante | "">("");
   const [participanteEliminando, setParticipanteEliminando] = useState<string | null>(null);
+  const [modalImportar, setModalImportar] = useState(false);
+  const [archivoImportar, setArchivoImportar] = useState<File | null>(null);
+  const [errorImportacion, setErrorImportacion] = useState("");
+  const [procesandoImportacion, setProcesandoImportacion] = useState(false);
   const deferredSearch = useDeferredValue(search);
 
   const { data: metricas } = useQuery({
@@ -50,6 +55,22 @@ export function ParticipantesPage() {
     },
   });
 
+  const importarMutation = useMutation({
+    mutationFn: (participantes: ParticipanteImportado[]) =>
+      participantesApi.importar(torneoActual!.id, participantes),
+    onSuccess: async (total) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["participantes"] }),
+        queryClient.invalidateQueries({ queryKey: ["participantes-metricas"] }),
+      ]);
+      setModalImportar(false);
+      setArchivoImportar(null);
+      setErrorImportacion("");
+      setPage(1);
+      alert(`Se importaron ${total} participantes correctamente.`);
+    },
+  });
+
   const editarMutation = useMutation({
     mutationFn: ({ id, ...datos }: Pick<Participante, "id" | "nombre" | "institucion" | "nivel_academico">) =>
       participantesApi.actualizar(id, datos),
@@ -66,6 +87,25 @@ export function ParticipantesPage() {
   });
 
   const onSubmit = (data: ParticipanteForm) => crearMutation.mutate(data);
+
+  const importarParticipantes = async () => {
+    if (!archivoImportar) return;
+    if (!torneoActual) {
+      setErrorImportacion("Selecciona un torneo antes de importar participantes.");
+      return;
+    }
+
+    setProcesandoImportacion(true);
+    setErrorImportacion("");
+    try {
+      const participantes = await parseParticipantesArchivo(archivoImportar);
+      await importarMutation.mutateAsync(participantes);
+    } catch (error) {
+      setErrorImportacion(error instanceof Error ? error.message : "No se pudo importar el archivo.");
+    } finally {
+      setProcesandoImportacion(false);
+    }
+  };
 
   const eliminarParticipante = async (participante: Participante) => {
     if (!torneoActual || !window.confirm(`¿Preparar respaldo y eliminar a ${participante.nombre}?`)) return;
@@ -111,9 +151,23 @@ export function ParticipantesPage() {
 
   return (
     <div className="space-y-6 animate-fade-in">
-      <div className="animate-slide-down">
-        <h1 className="sb-display text-3xl sb-champagne">Participantes</h1>
-        <p className="sb-mono sb-faint mt-1">Gestión de alumnos registrados</p>
+      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 animate-slide-down">
+        <div>
+          <h1 className="sb-display text-3xl sb-champagne">Participantes</h1>
+          <p className="sb-mono sb-faint mt-1">Gestión de alumnos registrados</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            setArchivoImportar(null);
+            setErrorImportacion("");
+            setModalImportar(true);
+          }}
+          disabled={!torneoActual}
+          className="sb-btn sb-btn-secondary shrink-0"
+        >
+          Importar archivo
+        </button>
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 animate-slide-up delay-100 opacity-0">
@@ -264,6 +318,62 @@ export function ParticipantesPage() {
               </div>
             </form>
           </div>
+        </div>
+      )}
+
+      {modalImportar && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="importar-participantes-titulo"
+            className="bg-[var(--raised)] p-6 rounded-lg w-full max-w-lg border border-[var(--rule)] animate-scale-in"
+          >
+            <h2 id="importar-participantes-titulo" className="text-xl font-semibold sb-champagne mb-2">
+              Importar participantes
+            </h2>
+            <p className="text-sm text-[var(--muted)] mb-4">
+              Usa CSV, Excel, Word o JSON. Columnas requeridas:
+              <code className="block text-xs text-[var(--gold)] mt-2">nombre,institucion,nivel_academico</code>
+              Se validará todo el archivo antes de guardar. Si alguna fila es inválida, no se importará ninguna.
+            </p>
+            <label htmlFor="archivo-participantes" className="sb-mono sb-faint mb-2 block">
+              Archivo de participantes
+            </label>
+            <input
+              id="archivo-participantes"
+              type="file"
+              accept=".json,.csv,.xlsx,.xls,.docx"
+              onChange={(event) => {
+                setArchivoImportar(event.target.files?.[0] ?? null);
+                setErrorImportacion("");
+              }}
+              className="sb-input mb-4 file:mr-4 file:py-2 file:px-4 file:rounded file:border-0 file:text-sm file:font-semibold file:bg-[var(--gold)] file:text-[var(--ink)] cursor-pointer"
+            />
+            {errorImportacion && <p role="alert" className="text-sm text-[var(--vermilion)] mb-4">{errorImportacion}</p>}
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setModalImportar(false);
+                  setArchivoImportar(null);
+                  setErrorImportacion("");
+                }}
+                disabled={procesandoImportacion || importarMutation.isPending}
+                className="sb-btn sb-btn-secondary"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={() => void importarParticipantes()}
+                disabled={!archivoImportar || !torneoActual || procesandoImportacion || importarMutation.isPending}
+                className="sb-btn sb-btn-primary"
+              >
+                {procesandoImportacion || importarMutation.isPending ? "Importando..." : "Importar"}
+              </button>
+            </div>
+          </section>
         </div>
       )}
     </div>
