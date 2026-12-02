@@ -4,16 +4,18 @@ import { useForm } from "react-hook-form";
 import { vocabularioApi } from "../../api/vocabulario";
 import { reproducirPalabra } from "../../utils/audio";
 import { parseArchivo } from "../../utils/fileParser";
-import type { NivelDificultad, Palabra } from "../../types"; // <-- Cambiado a NivelDificultad
+import type { NivelDificultad, Palabra } from "../../types"; 
 import { Volume2 } from "lucide-react";
+import { useTorneo } from "../../context/ToneoContext";
 
 const LIMIT = 10;
 
 export function VocabularioPage() {
+  const { torneoActual } = useTorneo();
   const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
-  const [filtroNivel, setFiltroNivel] = useState<NivelDificultad | "">(""); // <-- Cambiado
+  const [filtroNivel, setFiltroNivel] = useState<NivelDificultad | "">(""); 
   const [palabraSeleccionada, setPalabraSeleccionada] = useState<Palabra | null>(null);
   
   const [modalImportar, setModalImportar] = useState(false);
@@ -23,19 +25,21 @@ export function VocabularioPage() {
   const deferredSearch = useDeferredValue(search);
 
   const { data: metricas } = useQuery({
-    queryKey: ["vocabulario-metricas"],
-    queryFn: vocabularioApi.obtenerMetricas,
+    queryKey: ["vocabulario-metricas", torneoActual?.id],
+    queryFn: () => vocabularioApi.obtenerMetricas(torneoActual!.id),
+    enabled: !!torneoActual,
   });
 
   const { data: lista } = useQuery({
-    queryKey: ["vocabulario", deferredSearch, filtroNivel, page],
-    queryFn: () => vocabularioApi.listar({ search: deferredSearch, nivel: filtroNivel, page, limit: LIMIT }),
+    queryKey: ["vocabulario", torneoActual?.id, deferredSearch, filtroNivel, page],
+    queryFn: () => vocabularioApi.listar(torneoActual!.id, { search: deferredSearch, nivel: filtroNivel, page, limit: LIMIT }),
+    enabled: !!torneoActual,
   });
 
   const { register, handleSubmit, reset } = useForm<Omit<Palabra, "id"|"created_at"|"usado">>();
   
   const crearMutation = useMutation({
-    mutationFn: vocabularioApi.crear,
+    mutationFn: (data: Omit<Palabra, "id"|"created_at"|"usado">) => vocabularioApi.crear(torneoActual!.id, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["vocabulario"] });
       queryClient.invalidateQueries({ queryKey: ["vocabulario-metricas"] });
@@ -45,7 +49,7 @@ export function VocabularioPage() {
   });
 
   const importarMutation = useMutation({
-    mutationFn: vocabularioApi.importar,
+    mutationFn: (lista: any[]) => vocabularioApi.importar(torneoActual!.id, lista),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["vocabulario"] });
       queryClient.invalidateQueries({ queryKey: ["vocabulario-metricas"] });
@@ -75,12 +79,10 @@ export function VocabularioPage() {
   };
 
   const totalPages = lista?.total ? Math.ceil(lista.total / LIMIT) : 1;
-  
-  // AQUÍ ESTÁN LOS NUEVOS NIVELES
   const NIVELES: NivelDificultad[] = ["Fácil", "Medio", "Difícil"];
 
   return (
-    <div className="space-y-6 relative">
+    <div className="space-y-6 relative animate-fade-in">
       <div className="flex justify-between items-end animate-slide-down">
         <div>
           <h1 className="sb-display text-3xl sb-champagne">Banco de Vocabulario</h1>
@@ -97,7 +99,7 @@ export function VocabularioPage() {
 
       <div className="sb-panel p-6 animate-slide-up delay-200 opacity-0">
         <h2 className="text-lg font-semibold sb-champagne mb-4">Agregar Palabra Manual</h2>
-                  <form onSubmit={handleSubmit(d => crearMutation.mutate(d))} className="grid grid-cols-1 md:grid-cols-12 gap-3 w-full">
+        <form onSubmit={handleSubmit(d => crearMutation.mutate(d))} className="grid grid-cols-1 md:grid-cols-12 gap-3 w-full">
           <div className="md:col-span-4">
             <input {...register("palabra", { required: true })} className="sb-input w-full" placeholder="Palabra en inglés" />
           </div>
@@ -110,13 +112,13 @@ export function VocabularioPage() {
             </select>
           </div>
           <div className="md:col-span-2">
-            <button type="submit" className="sb-btn sb-btn-primary w-full h-full !px-2">Agregar</button>
+            <button type="submit" className="sb-btn sb-btn-primary w-full h-full !px-2" disabled={crearMutation.isPending}>Agregar</button>
           </div>
         </form>
       </div>
 
       <div className="sb-panel animate-slide-up delay-300 opacity-0">
-                <div className="p-4 border-b border-[var(--rule)] grid grid-cols-1 md:grid-cols-12 gap-3">
+        <div className="p-4 border-b border-[var(--rule)] grid grid-cols-1 md:grid-cols-12 gap-3">
           <div className="md:col-span-8">
             <input type="text" placeholder="Buscar palabra..." className="sb-input w-full" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
           </div>
@@ -141,7 +143,7 @@ export function VocabularioPage() {
             </thead>
             <tbody>
               {lista?.data.map((p) => (
-                <tr key={p.id} className="border-b border-[var(--rule)] hover:bg-[var(--deep)]/50 cursor-pointer" onClick={() => setPalabraSeleccionada(p)}>
+                <tr key={p.id} className="border-b border-[var(--rule)] hover:bg-[var(--deep)]/50 cursor-pointer transition-colors" onClick={() => setPalabraSeleccionada(p)}>
                   <td className="p-4 font-semibold sb-champagne">{p.palabra}</td>
                   <td className="p-4 font-mono text-[var(--muted)]">{p.ipa}</td>
                   <td className="p-4">{p.nivel_mcer}</td>
@@ -155,6 +157,9 @@ export function VocabularioPage() {
                   </td>
                 </tr>
               ))}
+              {lista?.data.length === 0 && (
+                <tr><td colSpan={5} className="p-8 text-center text-[var(--muted)]">No hay palabras registradas en este torneo.</td></tr>
+              )}
             </tbody>
           </table>
         </div>
@@ -168,9 +173,10 @@ export function VocabularioPage() {
         </div>
       </div>
 
+      {/* MODAL DE PALABRA (Mismo código de antes) */}
       {palabraSeleccionada && (
         <div className="fixed inset-0 bg-black/50 z-50 flex justify-end" onClick={() => setPalabraSeleccionada(null)}>
-          <div className="w-full max-w-md bg-[var(--lacquer)] h-full p-6 shadow-2xl overflow-y-auto" onClick={e => e.stopPropagation()}>
+          <div className="w-full max-w-md bg-[var(--lacquer)] h-full p-6 shadow-2xl overflow-y-auto animate-slide-left" onClick={e => e.stopPropagation()}>
             <div className="flex justify-between items-center mb-8">
               <h2 className="sb-mono sb-faint">Detalle de Palabra</h2>
               <button onClick={() => setPalabraSeleccionada(null)} className="sb-link">Cerrar ✕</button>
@@ -190,29 +196,19 @@ export function VocabularioPage() {
         </div>
       )}
 
+      {/* MODAL DE IMPORTAR (Mismo código de antes) */}
       {modalImportar && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-[var(--raised)] p-6 rounded-lg w-full max-w-lg border border-[var(--rule)]">
+          <div className="bg-[var(--raised)] p-6 rounded-lg w-full max-w-lg border border-[var(--rule)] animate-scale-in">
             <h2 className="text-xl font-semibold sb-champagne mb-2">Importar Vocabulario</h2>
             <p className="text-sm text-[var(--muted)] mb-6">
               Sube un archivo CSV, Excel, Word o JSON. Columnas requeridas: <br/>
               <code className="text-xs text-[var(--gold)]">palabra</code>, <code className="text-xs text-[var(--gold)]">ipa</code>, <code className="text-xs text-[var(--gold)]">nivel_mcer</code> (Fácil, Medio, etc).
             </p>
-            
-            <input 
-              type="file" 
-              accept=".json,.csv,.xlsx,.xls,.docx"
-              onChange={(e) => setArchivo(e.target.files?.[0] || null)}
-              className="sb-input mb-6 file:mr-4 file:py-2 file:px-4 file:rounded file:border-0 file:text-sm file:font-semibold file:bg-[var(--gold)] file:text-[var(--ink)] hover:file:bg-[var(--gold-rich)] cursor-pointer"
-            />
-
+            <input type="file" accept=".json,.csv,.xlsx,.xls,.docx" onChange={(e) => setArchivo(e.target.files?.[0] || null)} className="sb-input mb-6 file:mr-4 file:py-2 file:px-4 file:rounded file:border-0 file:text-sm file:font-semibold file:bg-[var(--gold)] file:text-[var(--ink)] hover:file:bg-[var(--gold-rich)] cursor-pointer" />
             <div className="flex justify-end gap-2">
               <button onClick={() => { setModalImportar(false); setArchivo(null); }} className="sb-btn sb-btn-secondary">Cancelar</button>
-              <button 
-                onClick={handleImportar} 
-                disabled={!archivo || importando || importarMutation.isPending} 
-                className="sb-btn sb-btn-primary"
-              >
+              <button onClick={handleImportar} disabled={!archivo || importando || importarMutation.isPending} className="sb-btn sb-btn-primary">
                 {importando || importarMutation.isPending ? "Procesando..." : "Importar Datos"}
               </button>
             </div>

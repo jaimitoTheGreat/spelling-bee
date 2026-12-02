@@ -1,11 +1,13 @@
-import { HelpCircle } from "lucide-react";
 import { Outlet, NavLink, useNavigate } from "react-router";
 import { useAuth } from "../auth/AuthContext";
+import { useTorneo } from "../context/ToneoContext";
 import { useState } from "react";
 import { LogoNova } from "../components/LogoNova";
+import { ArrowRightLeft, HelpCircle, Trophy } from "lucide-react";
 
 export function AppLayout() {
   const { user, logout } = useAuth();
+  const { torneoActual } = useTorneo();
   const navigate = useNavigate();
   const [menuAbierto, setMenuAbierto] = useState(false);
 
@@ -24,20 +26,29 @@ export function AppLayout() {
   return (
     <div className="flex min-h-screen flex-col bg-[var(--lacquer)]">
       {/* Cabecera Institucional */}
-      <header className="flex items-center justify-between border-b border-[var(--rule)] bg-[var(--raised)] px-6 py-4">
-        <div className="flex items-center gap-3">
+      <header className="flex items-center justify-between border-b border-[var(--rule)] bg-[var(--raised)] px-6 py-4 shadow-sm sticky top-0 z-50 animate-slide-down">
+        <div className="flex items-center gap-4">
           <button
             className="md:hidden p-2 text-[var(--champagne)]"
             onClick={() => setMenuAbierto(!menuAbierto)}
           >
             ☰
           </button>
-          {/* Aqui va el logo */}
-          <LogoNova size="md"/>
+          <LogoNova size="md" />
         </div>
 
         <div className="flex items-center gap-4">
-          <span className="text-xs text-[var(--muted)] hidden sm:block">
+          {/* BOTÓN CLARO PARA CAMBIAR DE EDICIÓN */}
+          <button 
+            onClick={() => navigate("/torneos")}
+            className="sb-btn sb-btn-secondary sb-btn-sm flex items-center gap-2"
+            title="Cambiar edición del torneo"
+          >
+            <ArrowRightLeft size={16} /> 
+            <span className="hidden sm:inline">Cambiar edición</span>
+          </button>
+
+          <span className="text-xs text-[var(--muted)] hidden md:block">
             {user?.nombre} ({user?.rol})
           </span>
           <button onClick={handleLogout} className="sb-btn sb-btn-secondary sb-btn-sm">
@@ -55,9 +66,25 @@ export function AppLayout() {
             ${menuAbierto ? "translate-x-0" : "-translate-x-full md:translate-x-0"}
           `}
         >
-          {/* flex-1 hace que esta sección ocupe todo el espacio disponible */}
+          {/* INDICADOR DEL TORNEO ACTUAL EN EL MENÚ LATERAL */}
+          {torneoActual && (
+            <div className="mb-6 px-2 pb-4 border-b border-[var(--rule)] animate-fade-in">
+              <p className="sb-mono text-[var(--faint)] mb-2 flex items-center gap-1">
+                <Trophy size={12} /> Edición Actual
+              </p>
+              <div className="bg-[var(--raised)] p-3 rounded-lg border border-[var(--rule-gold)] shadow-sm">
+                <p className="text-sm font-bold text-[var(--champagne)] leading-tight">
+                  {torneoActual.nombre}
+                </p>
+                <p className="text-xs text-[var(--gold)] font-mono mt-1">
+                  Año {torneoActual.anio}
+                </p>
+              </div>
+            </div>
+          )}
+
           <nav className="space-y-2 flex-1">
-            <p className="sb-mono text-[var(--faint)] px-4 mb-4">Navegación</p>
+            <p className="sb-mono text-[var(--faint)] px-4 mb-2">Navegación</p>
             
             {user?.rol === "organizador" && (
               <>
@@ -83,7 +110,6 @@ export function AppLayout() {
             )}
           </nav>
 
-          {/* mt-auto empuja este bloque hasta el fondo del menú */}
           <div className="mt-auto pt-4 border-t border-[var(--rule)]">
             <NavLink to="/ayuda" className={`${linkClass} flex items-center gap-2`} onClick={() => setMenuAbierto(false)}>
               <HelpCircle size={18} />
@@ -101,7 +127,7 @@ export function AppLayout() {
         )}
 
         {/* Contenido Principal */}
-        <main className="flex-1 p-6 md:p-8 animate-fade-in">
+        <main className="flex-1 p-6 md:p-8 overflow-x-hidden">
           <Outlet />
         </main>
       </div>

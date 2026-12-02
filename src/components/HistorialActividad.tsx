@@ -1,11 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
 import { historialApi } from "../api/historial";
 import { Activity } from "lucide-react";
+import { useTorneo } from "../context/ToneoContext"; // <-- IMPORTAR
 
 export function HistorialActividad() {
+  const { torneoActual } = useTorneo(); // <-- OBTENER TORNEO
+
   const { data: eventos, isLoading } = useQuery({
-    queryKey: ["historial"],
-    queryFn: historialApi.listar,
+    queryKey: ["historial", torneoActual?.id], // <-- KEY DINÁMICA
+    queryFn: () => historialApi.listar(torneoActual!.id), // <-- PASAR ID
+    enabled: !!torneoActual, // <-- SOLO SI HAY TORNEO
     refetchInterval: 2000,
   });
 
@@ -33,7 +37,7 @@ export function HistorialActividad() {
         {isLoading ? (
           <p className="text-sm text-[var(--muted)] text-center">Cargando eventos...</p>
         ) : eventos?.length === 0 ? (
-          <p className="text-sm text-[var(--muted)] text-center">No hay actividad registrada.</p>
+          <p className="text-sm text-[var(--muted)] text-center">No hay actividad registrada en este torneo.</p>
         ) : (
           eventos?.map((ev) => (
             <div key={ev.id} className="flex gap-3 text-sm border-l-2 pl-3 py-1" style={{ borderColor: getColor(ev.tipo) }}>

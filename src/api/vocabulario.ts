@@ -1,14 +1,15 @@
 import { supabase } from "../lib/supabase";
-import type{ Palabra, NivelDificultad } from "../types";
+import type { Palabra, NivelDificultad } from "../types";
 
 export const vocabularioApi = {
-  listar: async (params: {
+  listar: async (torneoId: string, params: {
     search?: string;
-    nivel?: NivelDificultad| "";
+    nivel?: NivelDificultad | "";
     page: number;
     limit: number;
   }) => {
-    let query = supabase.from("vocabulario").select("*", { count: "exact" });
+    let query = supabase.from("vocabulario").select("*", { count: "exact" })
+      .eq("torneo_id", torneoId); // <-- FILTRO
 
     if (params.search) query = query.ilike("palabra", `%${params.search}%`);
     if (params.nivel) query = query.eq("nivel_mcer", params.nivel);
@@ -24,8 +25,8 @@ export const vocabularioApi = {
     return { data: data as Palabra[], total: count || 0 };
   },
 
-  obtenerMetricas: async () => {
-    const { data, error } = await supabase.from("vocabulario").select("usado");
+  obtenerMetricas: async (torneoId: string) => {
+    const { data, error } = await supabase.from("vocabulario").select("usado").eq("torneo_id", torneoId);
     if (error) throw new Error(error.message);
 
     return {
@@ -35,13 +36,19 @@ export const vocabularioApi = {
     };
   },
 
-  crear: async (palabra: Omit<Palabra, "id" | "created_at" | "usado">) => {
-    const { error } = await supabase.from("vocabulario").insert([{ ...palabra, usado: false }]);
+  crear: async (torneoId: string, palabra: Omit<Palabra, "id" | "created_at" | "usado">) => {
+    const { error } = await supabase.from("vocabulario").insert([{ 
+      ...palabra, 
+      usado: false,
+      torneo_id: torneoId // <-- INYECTAMOS TORNEO
+    }]);
     if (error) throw new Error(error.message);
   },
 
-  importar: async (lista: Omit<Palabra, "id" | "created_at" | "usado">[]) => {
-    const { error } = await supabase.from("vocabulario").insert(lista.map(p => ({ ...p, usado: false })));
+  importar: async (torneoId: string, lista: Omit<Palabra, "id" | "created_at" | "usado">[]) => {
+    const { error } = await supabase.from("vocabulario").insert(
+      lista.map(p => ({ ...p, usado: false, torneo_id: torneoId }))
+    );
     if (error) throw new Error(error.message);
   },
 };

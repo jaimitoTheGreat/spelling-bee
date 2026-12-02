@@ -2,14 +2,14 @@ import { supabase } from "../lib/supabase";
 import type { Participante, NivelMCER, EstadoParticipante } from "../types";
 
 export const participantesApi = {
-  listar: async (params: {
+  listar: async (torneoId: string, params: {
     search?: string;
     nivel?: NivelMCER | "";
     estado?: EstadoParticipante | "";
     page: number;
     limit: number;
   }) => {
-    let query = supabase.from("participantes").select("*", { count: "exact" });
+    let query = supabase.from("participantes").select("*", { count: "exact" }).eq("torneo_id", torneoId);
 
     if (params.search) query = query.ilike("nombre", `%${params.search}%`);
     if (params.nivel) query = query.eq("nivel_mcer", params.nivel);
@@ -26,9 +26,9 @@ export const participantesApi = {
     return { data: data as Participante[], total: count || 0 };
   },
 
-  obtenerMetricas: async () => {
+  obtenerMetricas: async (torneoId: string) => {
     // Obtenemos todos los estados para contarlos
-    const { data, error } = await supabase.from("participantes").select("estado");
+    const { data, error } = await supabase.from("participantes").select("estado").eq("torneo_id", torneoId);
     if (error) throw new Error(error.message);
 
     return {
@@ -39,7 +39,7 @@ export const participantesApi = {
     };
   },
 
-  crear: async (participante: Omit<Participante, "id" | "created_at" | "estado" | "orden_participacion">) => {
+  crear: async (torneoId: string, participante: any) => {
     // 1. Buscamos cuál es el número de orden más alto actualmente
     const { data: ultimo } = await supabase
       .from("participantes")
@@ -54,7 +54,7 @@ export const participantesApi = {
     // 3. Insertamos al participante con su nuevo orden
     const { data, error } = await supabase
       .from("participantes")
-      .insert([{ ...participante, estado: "activo", orden_participacion: nuevoOrden }])
+      .insert([{ ...participante, estado: "activo", orden_participacion: nuevoOrden, torneo_id: torneoId }])
       .select()
       .single();
       

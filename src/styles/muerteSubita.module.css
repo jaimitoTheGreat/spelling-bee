@@ -1,0 +1,208 @@
+/* Inyectamos las fuentes del prototipo original */
+@import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;900&family=Inter:wght@500;600&display=swap');
+
+/* Animaciones */
+@keyframes dissolve-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+/* Contenedor Principal */
+.container {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: radial-gradient(circle at 50% 50%, #4a000a 0%, #1c0004 45%, #000000 100%);
+  color: #f7f5f2;
+  font-family: 'Inter', sans-serif;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.topBar {
+  height: 8px;
+  width: 100%;
+  flex-shrink: 0;
+  /* Cambiamos el degradado por un rojo sólido elegante */
+  background: #f12c40; 
+}
+
+.layout {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  min-height: calc(100dvh - 8px);
+  width: 100%;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 4vh 4vw 3vh;
+  animation: dissolve-in 550ms cubic-bezier(0.42, 0, 0.58, 1);
+}
+
+/* Header */
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1.5rem;
+}
+
+.headerTitles {
+  display: flex;
+  flex-direction: column;
+}
+
+.title {
+  font-weight: 600;
+  font-size: clamp(0.95rem, 1.6vw, 1.5rem);
+  letter-spacing: 0.156em;
+  line-height: 1.1;
+}
+
+.subtitle {
+  color: rgba(255, 255, 255, 0.6);
+  font-weight: 500;
+  font-size: clamp(0.65rem, 1.1vw, 1.1rem);
+  letter-spacing: 0.136em;
+  margin-top: 0.6rem;
+}
+
+.roundBadge {
+  background: rgba(241, 44, 64, 0.08);
+  color: #f12c40;
+  font-weight: 600;
+  font-size: clamp(0.65rem, 1.15vw, 1.15rem);
+  letter-spacing: 0.061em;
+  padding: 0.9rem 1.25rem;
+  min-width: min(24vw, 380px);
+  border-left: 3px solid #f12c40;
+  text-align: center;
+}
+
+/* Contenido Central */
+.main {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  margin-top: 2vh;
+}
+
+.infoRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  max-width: 1100px;
+}
+
+.infoText {
+  color: #f35364;
+  font-weight: 600;
+  font-size: clamp(0.8rem, 1.4vw, 1.2rem);
+  letter-spacing: 0.214em;
+}
+
+.infoTextGrey {
+  color: #b9b9c2;
+  font-weight: 600;
+  font-size: clamp(0.8rem, 1.4vw, 1.2rem);
+  letter-spacing: 0.13em;
+}
+
+.word {
+  font-family: 'Barlow Condensed', sans-serif;
+  font-weight: 900;
+  font-size: clamp(4rem, 12vw, 13rem);
+  line-height: 1.1;
+  margin-top: 4vh;
+  letter-spacing: 0.02em;
+}
+
+.wordLetterAlt {
+  color: #f12c40;
+  /* Quitamos la opacidad de 0.35 y la dejamos al 100% (1) */
+  opacity: 1; 
+  /* Le agregamos un pequeño brillo para que resalte sobre el negro */
+  text-shadow: 0 0 20px rgba(241, 44, 64, 0.6); 
+}
+
+/* Botón de Audio */
+.audioBtn {
+  margin-top: 4vh;
+  background: transparent;
+  color: #f12c40;
+  border: 1px solid #f12c40;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  font-size: 0.95rem;
+  padding: 1rem 2.5rem;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  transition: all 0.2s ease-in-out;
+}
+
+.audioBtn:hover {
+  background: rgba(241, 44, 64, 0.1);
+  transform: translateY(-2px);
+}
+
+.accentLine {
+  width: clamp(3.5rem, 6vw, 7rem);
+  height: 5px;
+  margin: 2.5vh auto 0;
+  background: #f12c40;
+}
+
+/* Estados de Votación */
+.statusContainer {
+  margin-top: 4vh;
+}
+
+.statusWaiting {
+  color: #e6c477;
+  font-weight: 600;
+  font-size: clamp(1rem, 1.8vw, 1.6rem);
+  letter-spacing: 0.143em;
+  animation: pulse 2s infinite;
+}
+
+.statusSpelling {
+  color: #f12c40;
+  font-weight: 600;
+  font-size: clamp(1rem, 1.8vw, 1.6rem);
+  letter-spacing: 0.143em;
+}
+
+/* Footer */
+.footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding-top: 1.5rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.18);
+  width: 100%;
+}
+
+.footerTitle {
+  color: #c6c4cc;
+  font-family: 'Barlow Condensed', sans-serif;
+  font-weight: 700;
+  font-size: clamp(0.75rem, 1.2vw, 1.1rem);
+  letter-spacing: 0.083em;
+}
+
+.footerRound {
+  color: #b9b9c2;
+  font-weight: 500;
+  font-size: clamp(0.62rem, 1vw, 0.9rem);
+  letter-spacing: 0.035em;
+}

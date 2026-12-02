@@ -42,12 +42,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return error ? error.message : null;
   };
 
-  const accesoJuez = async (codigo: string): Promise<string | null> => {
+    const accesoJuez = async (codigo: string): Promise<string | null> => {
     const { data, error } = await supabase.rpc("acceso_juez", { codigo_input: codigo });
     if (error) return error.message;
     if (data?.error) return data.error;
-    // La sesión del juez vive en memoria (no es una sesión de Supabase Auth)
-    setUser({ id: data.id, nombre: data.nombre, rol: "juez" });
+
+    // Aquí agregamos el torneo_id al objeto del usuario
+    setUser({
+      id: data.id,
+      nombre: data.nombre,
+      rol: "juez",
+      torneo_id: data.torneo_id, // <-- AGREGA ESTA LÍNEA
+    });
     return null;
   };
 

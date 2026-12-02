@@ -22,7 +22,7 @@ export function LoginPage() {
     if (error) {
       setErrorMsg(error);
     } else {
-      navigate("/dashboard");
+      navigate("/torneos");
     }
   };
 
