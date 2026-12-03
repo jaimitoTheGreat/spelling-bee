@@ -72,4 +72,26 @@ describe("PT-32 [HUS-10] Eliminación protegida por respaldo", () => {
     expect(confirmar).toHaveBeenCalledTimes(2);
     expect(mockJuecesApi.eliminar).toHaveBeenCalledWith("torneo-prueba", "1");
   });
+
+  it("explica que los votos históricos impiden eliminar al juez", async () => {
+    mockJuecesApi.listar.mockResolvedValue([
+      { id: "1", nombre: "Juez Inactivo", estado: "inactivo", codigo: "SB-1234" },
+    ]);
+    mockJuecesApi.obtenerRespaldoEliminacion.mockRejectedValue(
+      new Error("No se puede eliminar al juez porque tiene votos históricos; se conservan para mantener el historial del torneo."),
+    );
+    const confirmar = vi.spyOn(window, "confirm").mockReturnValue(true);
+    const alertar = vi.spyOn(window, "alert").mockImplementation(() => undefined);
+
+    renderWithTorneo(<JuecesPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Eliminar" }));
+
+    expect(await screen.findByRole("button", { name: "Eliminar" })).toBeInTheDocument();
+    expect(alertar).toHaveBeenCalledWith(
+      "No se puede eliminar al juez porque tiene votos históricos; se conservan para mantener el historial del torneo.",
+    );
+    expect(confirmar).toHaveBeenCalledTimes(1);
+    expect(mockDescargarRespaldo).not.toHaveBeenCalled();
+    expect(mockJuecesApi.eliminar).not.toHaveBeenCalled();
+  });
 });

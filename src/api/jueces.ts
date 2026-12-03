@@ -131,7 +131,7 @@ export const juecesApi = {
       .limit(1);
     if (errorVotos) throw new Error(errorVotos.message);
     if ((votos ?? []).length > 0) {
-      throw new Error("El juez tiene votos históricos. Desactívalo para conservarlos.");
+      throw new Error("No se puede eliminar al juez porque tiene votos históricos; se conservan para mantener el historial del torneo.");
     }
 
     return { juez };
