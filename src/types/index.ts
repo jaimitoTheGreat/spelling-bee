@@ -50,6 +50,7 @@ export interface Evaluacion {
   criterios: Record<string, number>;
   enviado: boolean;
   torneo_id?: string; // <-- Agregar
+  ronda_actual?: number;
 }
 
 export interface EstadoConcurso {

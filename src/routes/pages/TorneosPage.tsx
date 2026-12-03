@@ -57,26 +57,41 @@ export function TorneosPage() {
       
       if (error) throw new Error(error.message);
 
-      await supabase.from("estado_concurso").insert([{
+      const { error: errorEstado } = await supabase.from("estado_concurso").insert([{
         torneo_id: nuevoTorneo.id,
         total_rondas: null,
         ronda_actual: 1
       }]);
+      if (errorEstado) throw new Error(`El concurso se creó, pero no se pudo preparar su estado: ${errorEstado.message}`);
 
       if (reusarVocabulario) {
-        const { data: torneoAnterior } = await supabase.from("torneos").select("id").neq("id", nuevoTorneo.id).limit(1).single();
+        const { data: torneoAnterior, error: errorAnterior } = await supabase
+          .from("torneos")
+          .select("id")
+          .neq("id", nuevoTorneo.id)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        if (errorAnterior) throw new Error(`No se pudo buscar el concurso anterior: ${errorAnterior.message}`);
+
         if (torneoAnterior) {
-          const { data: palabrasAnteriores } = await supabase.from("vocabulario")
+          const { data: palabrasAnteriores, error: errorPalabras } = await supabase.from("vocabulario")
             .select("palabra, ipa, nivel_mcer")
             .eq("torneo_id", torneoAnterior.id)
             .in("nivel_mcer", ["Fácil", "Media", "Difícil"]);
+          if (errorPalabras) throw new Error(`No se pudo cargar el vocabulario anterior: ${errorPalabras.message}`);
+
           if (palabrasAnteriores && palabrasAnteriores.length > 0) {
             const palabrasNuevas = palabrasAnteriores.map(p => ({ ...p, torneo_id: nuevoTorneo.id, usado: false }));
-            await supabase.from("vocabulario").insert(palabrasNuevas);
+            const { error: errorCopia } = await supabase.from("vocabulario").insert(palabrasNuevas);
+            if (errorCopia) throw new Error(`El concurso se creó, pero no se pudo copiar el vocabulario: ${errorCopia.message}`);
           }
         }
       }
       return nuevoTorneo as Torneo;
+    },
+    onError: (error) => {
+      alert(error instanceof Error ? error.message : "No se pudo crear el concurso.");
     },
     onSuccess: (nuevoTorneo) => {
       queryClient.invalidateQueries({ queryKey: ["torneos"] });
@@ -118,7 +133,11 @@ export function TorneosPage() {
         <LogoNova size="md" />
         <div className="flex items-center gap-4">
           <span className="text-xs text-[var(--muted)] hidden sm:block">Organizador</span>
-          <button onClick={logout} className="sb-btn sb-btn-secondary sb-btn-sm flex items-center gap-2">
+          <button
+            onClick={logout}
+            className="sb-btn sb-btn-sm flex items-center gap-2 border border-[var(--vermilion)] text-[var(--vermilion)] hover:bg-[var(--vermilion)]/10"
+            aria-label="Cerrar sesión"
+          >
             <LogOut size={16} /> Cerrar sesión
           </button>
         </div>
@@ -172,7 +191,12 @@ export function TorneosPage() {
                       <select 
                         className="sb-input text-sm" 
                         value={modoAutomatizacion} 
-                        onChange={e => setModoAutomatizacion(e.target.value as any)}
+                        onChange={e => {
+                          const nuevoModo = e.target.value;
+                          if (nuevoModo === "automatico" || nuevoModo === "semiautomatico" || nuevoModo === "manual") {
+                            setModoAutomatizacion(nuevoModo);
+                          }
+                        }}
                       >
                         <option value="automatico">Automático (Sistema elige todo)</option>
                         <option value="semiautomatico">Semiautomático (Tú eliges alumno)</option>

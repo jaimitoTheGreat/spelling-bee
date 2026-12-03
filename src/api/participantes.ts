@@ -1,5 +1,15 @@
 import { supabase } from "../lib/supabase";
 import type { Participante, EstadoParticipante } from "../types";
+import { participanteSchema } from "../schemas/participante";
+
+function validarParticipante(
+  participante: Pick<Participante, "nombre" | "institucion" | "nivel_academico">
+) {
+  const resultado = participanteSchema.safeParse(participante);
+  if (!resultado.success) {
+    throw new Error(resultado.error.issues[0]?.message ?? "Datos de participante inválidos.");
+  }
+}
 
 export const participantesApi = {
   listar: async (torneoId: string, params: {
@@ -38,6 +48,7 @@ export const participantesApi = {
   },
 
   crear: async (torneoId: string, participante: Pick<Participante, "nombre" | "institucion" | "nivel_academico">) => {
+    validarParticipante(participante);
     // 1. Buscamos cuál es el número de orden más alto actualmente
     const { data: ultimo } = await supabase
       .from("participantes")
@@ -65,6 +76,7 @@ export const participantesApi = {
     participantes: Pick<Participante, "nombre" | "institucion" | "nivel_academico">[]
   ): Promise<number> => {
     if (participantes.length === 0) throw new Error("No hay participantes para importar.");
+    participantes.forEach(validarParticipante);
 
     const { data: ultimo, error: errorOrden } = await supabase
       .from("participantes")
@@ -100,6 +112,7 @@ export const participantesApi = {
   },
 
   actualizar: async (id: string, datos: Pick<Participante, "nombre" | "institucion" | "nivel_academico">) => {
+    validarParticipante(datos);
     const { error } = await supabase.from("participantes").update(datos).eq("id", id);
     if (error) throw new Error(error.message);
   },

@@ -24,6 +24,16 @@ export function AyudaPage() {
       icono: <FileText size={20} />,
       titulo: "¿Cómo importar un banco de palabras desde Excel?",
       respuesta: "Ve a la sección 'Vocabulario', haz clic en 'Importar Archivo' y sube tu Excel (.xlsx) o CSV. Asegúrate de que las columnas se llamen estrictamente: palabra, ipa y nivel_mcer (Fácil, Media o Difícil)."
+    },
+    {
+      icono: <GraduationCap size={20} />,
+      titulo: "¿Cómo importar jueces o participantes?",
+      respuesta: "En Gestión de Jueces usa un archivo con la columna nombre. En Participantes usa nombre, institucion y nivel_academico. Se admiten CSV, Excel, Word y JSON. El sistema valida todo el archivo y rechaza el lote completo si hay datos inválidos o se supera el límite."
+    },
+    {
+      icono: <Settings size={20} />,
+      titulo: "¿Cómo cambiar el modo de operación?",
+      respuesta: "En el Dashboard puedes cambiar entre Manual, Semiautomático y Automático. Manual permite elegir participante y palabra; Semiautomático elige la palabra; Automático selecciona ambos. Evita cambiar de modo a mitad de una ronda."
     }
   ];
 

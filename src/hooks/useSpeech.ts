@@ -10,7 +10,6 @@ export function useSpeech(texto: string) {
 
   // Cancelar al cambiar de palabra o desmontar
   useEffect(() => {
-    setReproduciendo(false);
     return () => {
       if (soportado) window.speechSynthesis.cancel();
     };

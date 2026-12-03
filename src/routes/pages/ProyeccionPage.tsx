@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { evaluacionApi } from "../../api/evaluacion";
 import { reproducirPalabra } from "../../utils/audio";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { Mic, Volume2, XCircle, Medal } from "lucide-react";
 import { LogoNova } from "../../components/LogoNova";
 import { supabase } from "../../lib/supabase";
@@ -37,11 +37,19 @@ export function ProyeccionPage() {
 
   const [audioDesbloqueado, setAudioDesbloqueado] = useState(false);
   const [actualizandoSecuencia, setActualizandoSecuencia] = useState(false);
+  const [palabraReveladaClave, setPalabraReveladaClave] = useState<string | null>(null);
+  const [audioRepeticionEnCurso, setAudioRepeticionEnCurso] = useState(false);
   const turnoEnCurso = !!estado?.participante_actual_id && !estado.votacion_abierta;
   const ultimoAudioTurno = useRef<string | null>(null);
+  const generacionAudio = useRef(0);
   const claveTurno = estado?.participante_actual_id && estado.palabra_actual_id
-    ? `${estado.participante_actual_id}:${estado.palabra_actual_id}:${estado.updated_at}`
+    ? `${estado.ronda_actual}:${estado.participante_actual_id}:${estado.palabra_actual_id}`
     : null;
+  const claveAudioTurno = claveTurno && estado?.updated_at
+    ? `${claveTurno}:${estado.updated_at}`
+    : null;
+  const palabraRevelada = !!claveTurno && palabraReveladaClave === claveTurno;
+  const mostrarPalabra = !!estado?.votacion_abierta && !audioRepeticionEnCurso;
 
   const desbloquearAudio = () => {
     if (!audioDesbloqueado) {
@@ -51,11 +59,30 @@ export function ProyeccionPage() {
     }
   };
 
+  const reproducirYRevelar = useCallback((texto: string, audioUrl: string | null, clave: string) => {
+    const generacionActual = ++generacionAudio.current;
+    void reproducirPalabra(texto, audioUrl)
+      .then(() => {
+        if (generacionAudio.current === generacionActual) {
+          setPalabraReveladaClave(clave);
+          setAudioRepeticionEnCurso(false);
+        }
+      });
+  }, []);
+
+  const repetirAudio = (texto: string, audioUrl: string | null, clave: string) => {
+    setPalabraReveladaClave(null);
+    setAudioRepeticionEnCurso(true);
+    reproducirYRevelar(texto, audioUrl, clave);
+  };
+
   useEffect(() => {
-    if (!turnoEnCurso || !claveTurno || !estado?.palabra || ultimoAudioTurno.current === claveTurno) return;
-    ultimoAudioTurno.current = claveTurno;
-    reproducirPalabra(estado.palabra.palabra, estado.palabra.audio_url);
-  }, [claveTurno, estado?.palabra, turnoEnCurso]);
+    if (!turnoEnCurso || !claveAudioTurno || !estado?.palabra || ultimoAudioTurno.current === claveAudioTurno) return;
+    ultimoAudioTurno.current = claveAudioTurno;
+    if (claveTurno) {
+      reproducirYRevelar(estado.palabra.palabra, estado.palabra.audio_url, claveTurno);
+    }
+  }, [claveAudioTurno, claveTurno, estado?.palabra, reproducirYRevelar, turnoEnCurso]);
 
   if (estado?.mostrando_resultados) {
     const nombreActual = estado.secuencia_resultados[estado.indice_secuencia];
@@ -159,7 +186,13 @@ export function ProyeccionPage() {
         estado={estado}
         votosRecibidos={votosRecibidos}
         totalJueces={totalJueces}
+        palabraRevelada={mostrarPalabra}
         onInteract={desbloquearAudio}
+        onRepeatAudio={() => {
+          if (estado.palabra && claveTurno) {
+            repetirAudio(estado.palabra.palabra, estado.palabra.audio_url, claveTurno);
+          }
+        }}
       />
     );
   }
@@ -197,14 +230,20 @@ export function ProyeccionPage() {
           {estado.participante?.institucion}
         </p>
 
-        {!estado.votacion_abierta ? (
+        {!mostrarPalabra && (!estado.votacion_abierta || audioRepeticionEnCurso) ? (
           <div className="space-y-8 w-full max-w-4xl animate-slide-up delay-200">
             <div className="space-y-6 flex flex-col items-center">
               <Mic size={64} className="text-[var(--patina)] md:w-24 md:h-24 animate-pulse" />
-              <p className="text-4xl md:text-6xl lg:text-7xl text-[var(--patina)] font-bold animate-pulse">Escuchando...</p>
+              <p className="text-4xl md:text-6xl lg:text-7xl text-[var(--patina)] font-bold animate-pulse">
+                {audioRepeticionEnCurso || !palabraRevelada ? "Pronunciando..." : "El participante está deletreando..."}
+              </p>
               <button
                 disabled={!estado.palabra}
-                onClick={() => estado.palabra && reproducirPalabra(estado.palabra.palabra, estado.palabra.audio_url)}
+                onClick={() => {
+                  if (estado.palabra && claveTurno) {
+                    repetirAudio(estado.palabra.palabra, estado.palabra.audio_url, claveTurno);
+                  }
+                }}
                 className="sb-btn sb-btn-secondary text-lg sm:text-xl px-6 sm:px-8 py-4 flex items-center gap-2 mt-4 disabled:opacity-50"
                 aria-label="Repetir audio de la palabra"
               >
@@ -212,9 +251,33 @@ export function ProyeccionPage() {
               </button>
             </div>
           </div>
+        ) : mostrarPalabra ? (
+          <div className="w-full max-w-6xl animate-scale-in">
+            <h1 className="sb-display text-6xl sm:text-8xl md:text-9xl lg:text-[12rem] font-black leading-none tracking-wide text-[var(--gold)] break-words">
+              {estado.palabra?.palabra.toUpperCase()}
+            </h1>
+            <button
+              disabled={!estado.palabra}
+              onClick={() => {
+                if (estado.palabra && claveTurno) {
+                  repetirAudio(estado.palabra.palabra, estado.palabra.audio_url, claveTurno);
+                }
+              }}
+              className="sb-btn sb-btn-secondary text-lg sm:text-xl px-6 sm:px-8 py-4 flex items-center gap-2 mx-auto mt-8 disabled:opacity-50"
+              aria-label="Repetir audio de la palabra"
+            >
+              <Volume2 size={24} /> Repetir Audio
+            </button>
+          </div>
         ) : (
           <div className="space-y-6 animate-slide-up delay-200">
-            <p className="text-4xl md:text-6xl lg:text-7xl text-[var(--patina)] font-semibold animate-pulse">El jurado está deliberando...</p>
+            <p className="text-4xl md:text-6xl lg:text-7xl text-[var(--patina)] font-semibold animate-pulse">
+              {estado.votacion_abierta && !audioRepeticionEnCurso
+                ? "El jurado está deliberando..."
+                : palabraRevelada
+                  ? "El participante está deletreando..."
+                  : "Pronunciando..."}
+            </p>
           </div>
         )}
       </div>

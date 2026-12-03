@@ -2,6 +2,7 @@ import * as XLSX from "xlsx";
 import mammoth from "mammoth";
 import { crearJuezSchema } from "../schemas/juez";
 import { participanteSchema } from "../schemas/participante";
+import { palabraSchema } from "../schemas/common";
 import type { NivelDificultad } from "../types";
 
 export interface PalabraImportada {
@@ -133,10 +134,13 @@ async function leerRegistros(
 }
 
 function convertirPalabra(fila: RegistroArchivo, numeroFila: number): PalabraImportada {
-  const palabra = typeof fila.palabra === "string" ? fila.palabra.trim() : "";
+  const parsedPalabra = palabraSchema.safeParse(fila.palabra);
   const ipa = typeof fila.ipa === "string" ? fila.ipa.trim() : "";
 
-  if (!palabra || !ipa) {
+  if (!parsedPalabra.success) {
+    throw new Error(`Fila ${numeroFila}: ${parsedPalabra.error.issues[0]?.message ?? "palabra inválida."}`);
+  }
+  if (!ipa) {
     throw new Error(`La fila ${numeroFila} debe incluir palabra e ipa.`);
   }
 
@@ -146,7 +150,7 @@ function convertirPalabra(fila: RegistroArchivo, numeroFila: number): PalabraImp
   }
 
   return {
-    palabra,
+    palabra: parsedPalabra.data,
     ipa,
     nivel_mcer: normalizarNivel(fila.nivel_mcer, numeroFila),
     audio_url: audio?.toString().trim() || null,
@@ -185,7 +189,22 @@ export async function parseArchivo(file: File): Promise<PalabraImportada[]> {
     ["palabra", "ipa", "nivel_mcer"],
     "palabras"
   );
-  return registros.map((fila, index) => convertirPalabra(fila, index + primeraFila));
+  const palabras = registros.map((fila, index) => convertirPalabra(fila, index + primeraFila));
+  const vistas = new Map<string, number>();
+  for (let index = 0; index < palabras.length; index += 1) {
+    const palabraNormalizada = palabras[index].palabra
+      .normalize("NFKC")
+      .trim()
+      .toLocaleLowerCase();
+    const filaAnterior = vistas.get(palabraNormalizada);
+    if (filaAnterior !== undefined) {
+      throw new Error(
+        `La palabra "${palabras[index].palabra}" está repetida en las filas ${filaAnterior + primeraFila - 1} y ${index + primeraFila}.`
+      );
+    }
+    vistas.set(palabraNormalizada, index);
+  }
+  return palabras;
 }
 
 export async function parseParticipantesArchivo(file: File): Promise<ParticipanteImportado[]> {

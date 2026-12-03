@@ -11,9 +11,18 @@ import { PanelJuezPage } from "./pages/PanelJuezPage";
 import { AyudaPage } from "./pages/AyudaPage";
 import { ProyeccionPage } from "./pages/ProyeccionPage";
 import { TorneosPage } from "./pages/TorneosPage";
+import { RegistroPage } from "./pages/RegistroPage";
+import { ConfirmarRegistroPage } from "./pages/ConfirmarRegistroPage";
+import { RecuperarPasswordPage } from "./pages/RecuperarPasswordPage";
+import { RestablecerPasswordPage } from "./pages/RestablecerPasswordPage";
+import { CambiarPasswordPage } from "./pages/CambiarPasswordPage";
 
 export const router = createBrowserRouter([
   { path: "/login", element: <LoginPage /> },
+  { path: "/registro", element: <RegistroPage /> },
+  { path: "/confirmar-registro", element: <ConfirmarRegistroPage /> },
+  { path: "/recuperar-password", element: <RecuperarPasswordPage /> },
+  { path: "/restablecer-password", element: <RestablecerPasswordPage /> },
   { path: "/acceso-juez", element: <AccesoJuezPage /> },
   { path: "/proyeccion", element: <ProyeccionPage /> },
   
@@ -32,6 +41,7 @@ export const router = createBrowserRouter([
           { path: "/participantes", element: <ParticipantesPage /> },
           { path: "/vocabulario", element: <VocabularioPage /> },
           { path: "/ayuda", element: <AyudaPage /> },
+          { path: "/cambiar-password", element: <CambiarPasswordPage /> },
         ],
       },
     ],

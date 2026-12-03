@@ -1,5 +1,4 @@
 import type { EstadoConcurso, Participante, Palabra } from "../types";
-import { reproducirPalabra } from "../utils/audio";
 import { Volume2 } from "lucide-react";
 import { LogoNova } from "./LogoNova";
 import styles from "../styles/muerteSubita.module.css";
@@ -8,22 +7,19 @@ interface ProyeccionMuerteSubitaProps {
   estado: EstadoConcurso & { participante: Participante | null; palabra: Palabra | null };
   votosRecibidos: number;
   totalJueces: number;
+  palabraRevelada: boolean;
   onInteract: () => void;
+  onRepeatAudio: () => void;
 }
 
 export function ProyeccionMuerteSubita({
   estado,
   votosRecibidos,
   totalJueces,
+  palabraRevelada,
   onInteract,
+  onRepeatAudio,
 }: ProyeccionMuerteSubitaProps) {
-  const reproducirAudio = () => {
-    onInteract();
-    if (estado.palabra) {
-      reproducirPalabra(estado.palabra.palabra, estado.palabra.audio_url);
-    }
-  };
-
   return (
     <div className={styles.container} onClick={onInteract}>
       <div className={styles.topBar} />
@@ -57,19 +53,21 @@ export function ProyeccionMuerteSubita({
             NIVEL ACTIVO: {estado.palabra?.nivel_mcer ?? "PENDIENTE"}
           </p>
 
-          <h1 className={styles.word} aria-label={`Palabra: ${estado.palabra?.palabra ?? "pendiente"}`}>
-            {estado.palabra?.palabra.toUpperCase().split("").map((character, index) => (
-              <span key={`${character}-${index}`} className={index % 2 === 1 ? styles.wordLetterAlt : undefined}>
-                {character}
-              </span>
-            )) ?? "Palabra pendiente"}
-          </h1>
+          {palabraRevelada && estado.palabra && (
+            <h1 className={styles.word} aria-label={`Palabra: ${estado.palabra.palabra}`}>
+              {estado.palabra.palabra.toUpperCase().split("").map((character, index) => (
+                <span key={`${character}-${index}`} className={index % 2 === 1 ? styles.wordLetterAlt : undefined}>
+                  {character}
+                </span>
+              ))}
+            </h1>
+          )}
 
           <button
             type="button"
             onClick={(event) => {
               event.stopPropagation();
-              reproducirAudio();
+              onRepeatAudio();
             }}
             className={styles.audioBtn}
             disabled={!estado.palabra}

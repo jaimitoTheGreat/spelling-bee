@@ -1,6 +1,7 @@
 import { useState, useDeferredValue } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { vocabularioApi } from "../../api/vocabulario";
 import { reproducirPalabra } from "../../utils/audio";
 import { parseArchivo } from "../../utils/fileParser";
@@ -9,6 +10,7 @@ import type { NivelDificultad, Palabra } from "../../types";
 import { Trash2, Volume2 } from "lucide-react";
 import { useTorneo } from "../../context/ToneoContext";
 import { descargarRespaldo } from "../../utils/backup";
+import { palabraFormularioSchema, type PalabraFormulario } from "../../schemas/common";
 
 const LIMIT = 10;
 
@@ -39,10 +41,14 @@ export function VocabularioPage() {
     enabled: !!torneoActual,
   });
 
-  const { register, handleSubmit, reset } = useForm<Omit<Palabra, "id"|"created_at"|"usado">>();
+  const { register, handleSubmit, reset, formState: { errors } } = useForm<PalabraFormulario>({
+    resolver: zodResolver(palabraFormularioSchema),
+    defaultValues: { nivel_mcer: "Fácil" },
+  });
   
   const crearMutation = useMutation({
-    mutationFn: (data: Omit<Palabra, "id"|"created_at"|"usado">) => vocabularioApi.crear(torneoActual!.id, data),
+    mutationFn: (data: PalabraFormulario) =>
+      vocabularioApi.crear(torneoActual!.id, { ...data, audio_url: null }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["vocabulario"] });
       queryClient.invalidateQueries({ queryKey: ["vocabulario-metricas"] });
@@ -70,8 +76,8 @@ export function VocabularioPage() {
       const palabras = await parseArchivo(archivo);
       if (palabras.length === 0) throw new Error("El archivo está vacío o no tiene el formato correcto.");
       importarMutation.mutate(palabras);
-    } catch (e: any) {
-      alert(e.message || "Error al leer el archivo");
+    } catch (error) {
+      alert(error instanceof Error ? error.message : "Error al leer el archivo");
     } finally {
       setImportando(false);
     }
@@ -130,13 +136,15 @@ export function VocabularioPage() {
         <h2 className="text-lg font-semibold sb-champagne mb-4">Agregar Palabra Manual</h2>
         <form onSubmit={handleSubmit(d => crearMutation.mutate(d))} className="grid grid-cols-1 md:grid-cols-12 gap-3 w-full">
           <div className="md:col-span-4">
-            <input {...register("palabra", { required: true })} className="sb-input w-full" placeholder="Palabra en inglés" />
+            <input {...register("palabra")} className="sb-input w-full" placeholder="Palabra en inglés" />
+            {errors.palabra && <p role="alert" className="mt-1 text-xs text-[var(--vermilion)]">{errors.palabra.message}</p>}
           </div>
           <div className="md:col-span-4">
-            <input {...register("ipa", { required: true })} className="sb-input w-full" placeholder="Fonética IPA (ej. /kjuː/)" />
+            <input {...register("ipa")} className="sb-input w-full" placeholder="Fonética IPA (ej. /kjuː/)" />
+            {errors.ipa && <p role="alert" className="mt-1 text-xs text-[var(--vermilion)]">{errors.ipa.message}</p>}
           </div>
           <div className="md:col-span-2">
-            <select {...register("nivel_mcer", { required: true })} className="sb-input w-full !px-2 text-center" defaultValue="Fácil">
+            <select {...register("nivel_mcer")} className="sb-input w-full !px-2 text-center">
               {NIVELES.map(n => <option key={n} value={n}>{n}</option>)}
             </select>
           </div>

@@ -102,10 +102,18 @@ export function LoginPage() {
         </form>
 
         <div className="text-center delay-300 animate-fade-in opacity-0">
-          <Link to="/acceso-juez" className="sb-link text-sm flex items-center justify-center gap-2 hover:text-[var(--gold)]">
-            ¿Eres juez? Accede con tu código
-            <ArrowRight size={14} />
-          </Link>
+          <div className="space-y-3">
+            <Link to="/recuperar-password" className="sb-link text-sm block hover:text-[var(--gold)]">
+              ¿Olvidaste tu contraseña?
+            </Link>
+            <Link to="/registro" className="sb-link text-sm block hover:text-[var(--gold)]">
+              Crear una cuenta organizadora
+            </Link>
+            <Link to="/acceso-juez" className="sb-link text-sm flex items-center justify-center gap-2 hover:text-[var(--gold)]">
+              ¿Eres juez? Accede con tu código
+              <ArrowRight size={14} />
+            </Link>
+          </div>
         </div>
 
       </div>

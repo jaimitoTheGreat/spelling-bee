@@ -4,6 +4,8 @@
 
 Al 2 de diciembre de 2026 no se han realizado mediciones con cinco dispositivos físicos ni una auditoría completa WCAG 2.1 AA. El frontend se desplegará en Vercel. No se deben presentar estos requisitos como aprobados hasta ejecutar y registrar las verificaciones de este documento.
 
+Cambios recientes: se corrigieron las transiciones de rondas, el filtro de votos por ronda y la exportación CSV. La aplicación todavía requiere aplicar las migraciones de Supabase y probar un concurso completo antes de pasar a producción.
+
 ## 17. Latencia en LAN/Wi-Fi
 
 **Criterio:** actualizaciones visibles en menos de 1 segundo con cinco dispositivos conectados a la misma red.
@@ -13,6 +15,25 @@ La aplicación configura Supabase Realtime en `src/hooks/useRealtime.ts`, pero t
 Además, el cliente actual apunta a Supabase mediante `VITE_SUPABASE_URL`. Una LAN de clientes no implica que el backend opere localmente: si se exige funcionamiento sin Internet, se necesita una instancia Supabase/PostgreSQL accesible dentro de la red.
 
 ### Procedimiento
+
+#### Prueba local sin despliegue
+
+1. Mantener el servidor de Vite ejecutándose en este equipo con `npm run dev -- --host 0.0.0.0`.
+2. Abrir desde los tres dispositivos físicos:
+   - Equipo: `http://192.168.100.14:5173`
+   - Cada teléfono: `http://192.168.100.14:5173`
+3. Conectar todos los dispositivos a la misma Wi-Fi.
+4. Configurar la sesión de este equipo como organizador y las demás como observadores, jueces o proyección según corresponda.
+5. Abrir dos ventanas privadas o dos navegadores adicionales en este equipo para completar temporalmente cinco clientes. Estas dos ventanas no sustituyen dispositivos físicos en la aceptación final.
+6. En el origen, registrar el reloj y el instante exacto antes de cada acción. En cada cliente, registrar el instante en que la nueva palabra, estado o voto aparece visualmente.
+7. Ejecutar al menos 30 cambios representativos y completar una fila por evento/dispositivo. No usar datos personales reales.
+
+Ejemplo de registro:
+
+| Evento | Cliente | Acción registrada | Hora origen | Hora visual | Latencia ms | Error |
+|---|---|---|---|---|---:|---|
+| 1 | Organizador | Iniciar turno | HH:MM:SS.mmm | — | — | — |
+| 1 | Juez 1 | Iniciar turno visible | — | HH:MM:SS.mmm | — | — |
 
 1. Sincronizar los relojes de los cinco dispositivos y conectar todos a la misma red Wi-Fi/LAN.
 2. Usar un torneo de prueba y cuentas/dispositivos autorizados: un organizador y cuatro clientes observadores.

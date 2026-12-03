@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/set-state-in-effect */
 import { Lock, CheckCircle, Volume2, Check, LogOut, User, GraduationCap, Flame } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useAuth } from "../../auth/AuthContext";
@@ -26,8 +27,13 @@ export function PanelJuezPage() {
   });
 
   const { data: miVoto } = useQuery({
-    queryKey: ["mi-voto", user?.id, estado?.participante_actual_id],
-    queryFn: () => evaluacionApi.obtenerMiVoto(user!.id, estado!.participante_actual_id!),
+    queryKey: ["mi-voto", user?.id, estado?.participante_actual_id, estado?.palabra_actual_id, estado?.ronda_actual],
+    queryFn: () => evaluacionApi.obtenerMiVoto(
+      user!.id,
+      estado!.participante_actual_id!,
+      estado!.palabra_actual_id!,
+      estado!.ronda_actual,
+    ),
     enabled: !!user?.id && !!estado?.participante_actual_id,
   });
 
@@ -74,6 +80,7 @@ export function PanelJuezPage() {
         palabra_id: estado.palabra_actual_id,
         criterios: puntos,
         enviado: true,
+        ronda_actual: estado.ronda_actual,
       });
     },
     onSuccess: async () => {
@@ -109,7 +116,13 @@ export function PanelJuezPage() {
       <div className="min-h-screen bg-[var(--lacquer)] flex flex-col animate-fade-in">
         <header className="bg-[var(--raised)] border-b border-[var(--rule)] p-4 flex justify-between items-center shadow-sm">
           <LogoNova size="md" />
-          <button onClick={logout} className="sb-btn sb-btn-secondary sb-btn-sm flex items-center gap-2"><LogOut size={16} /> Salir</button>
+          <button
+            onClick={logout}
+            className="sb-btn sb-btn-sm flex items-center gap-2 border border-[var(--vermilion)] text-[var(--vermilion)] hover:bg-[var(--vermilion)]/10"
+            aria-label="Cerrar sesión"
+          >
+            <LogOut size={16} aria-hidden="true" /> Salir
+          </button>
         </header>
         <div className="flex-1 flex flex-col items-center justify-center p-6 text-center">
           <div className="sb-panel p-12 max-w-2xl w-full animate-scale-in">
@@ -144,7 +157,13 @@ export function PanelJuezPage() {
             <p className="text-sm font-bold text-[var(--champagne)] flex items-center justify-end gap-2"><User size={16} /> {user?.nombre}</p>
             <p className="text-xs text-[var(--gold)] font-mono uppercase tracking-widest">Juez Evaluador</p>
           </div>
-          <button onClick={logout} className="sb-btn sb-btn-secondary sb-btn-sm flex items-center gap-2"><LogOut size={16} /> Salir</button>
+          <button
+            onClick={logout}
+            className="sb-btn sb-btn-sm flex items-center gap-2 border border-[var(--vermilion)] text-[var(--vermilion)] hover:bg-[var(--vermilion)]/10"
+            aria-label="Cerrar sesión"
+          >
+            <LogOut size={16} aria-hidden="true" /> Salir
+          </button>
         </div>
       </header>
 

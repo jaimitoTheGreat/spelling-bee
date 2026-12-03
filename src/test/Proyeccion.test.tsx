@@ -1,9 +1,9 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ProyeccionPage } from "../routes/pages/ProyeccionPage";
 import { renderWithTorneo } from "./renderWithTorneo";
 
-const { mockEvaluacionApi, mockJuecesApi, mockFrom, mockUpdate, mockEq } = vi.hoisted(() => {
+const { mockEvaluacionApi, mockJuecesApi, mockFrom, mockUpdate, mockEq, mockReproducirPalabra } = vi.hoisted(() => {
   const mockEq = vi.fn();
   const mockUpdate = vi.fn(() => ({ eq: mockEq }));
   const mockFrom = vi.fn(() => ({ update: mockUpdate }));
@@ -17,12 +17,18 @@ const { mockEvaluacionApi, mockJuecesApi, mockFrom, mockUpdate, mockEq } = vi.ho
     mockFrom,
     mockUpdate,
     mockEq,
+    mockReproducirPalabra: vi.fn(),
   };
 });
 
 vi.mock("../api/evaluacion", () => ({ evaluacionApi: mockEvaluacionApi }));
 vi.mock("../api/jueces", () => ({ juecesApi: mockJuecesApi }));
 vi.mock("../lib/supabase", () => ({ supabase: { from: mockFrom } }));
+vi.mock("../utils/audio", () => ({ reproducirPalabra: mockReproducirPalabra }));
+
+beforeEach(() => {
+  mockReproducirPalabra.mockResolvedValue(undefined);
+});
 
 const estadoBase = {
   participante_actual_id: "participante-1",
@@ -40,27 +46,56 @@ const estadoBase = {
 };
 
 describe("PT-29 [HUS-07, RF-16, RIU-03] Proyección regular", () => {
+  let finalizarAudio: (() => void) | undefined;
+
   beforeEach(() => {
     vi.clearAllMocks();
+    finalizarAudio = undefined;
+    mockReproducirPalabra.mockImplementation(() => new Promise<void>((resolve) => {
+      finalizarAudio = resolve;
+    }));
     mockEvaluacionApi.obtenerEstado.mockResolvedValue(estadoBase);
     mockEvaluacionApi.obtenerVotosTurno.mockResolvedValue([]);
     mockJuecesApi.listar.mockResolvedValue([]);
     mockEq.mockResolvedValue({ data: null, error: null });
   });
 
-  it("muestra al participante, oculta la palabra y permite repetir el audio", async () => {
+  it("oculta la palabra hasta que termina la pronunciación", async () => {
     renderWithTorneo(<ProyeccionPage />);
 
     expect(await screen.findByText("Ana Sofía")).toBeInTheDocument();
     expect(screen.queryByText("necessary")).not.toBeInTheDocument();
-    expect(await screen.findByText("Escuchando...")).toBeInTheDocument();
+    expect(await screen.findByText("Pronunciando...")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Repetir audio de la palabra" })).toBeInTheDocument();
+
+    await act(async () => {
+      finalizarAudio?.();
+    });
+    expect(screen.queryByRole("heading", { name: "NECESSARY" })).not.toBeInTheDocument();
+    expect(screen.getByText("El participante está deletreando...")).toBeInTheDocument();
+  });
+
+  it("muestra la palabra solo cuando se abre la deliberación", async () => {
+    mockEvaluacionApi.obtenerEstado.mockResolvedValue({
+      ...estadoBase,
+      votacion_abierta: true,
+    });
+
+    renderWithTorneo(<ProyeccionPage />);
+
+    expect(await screen.findByRole("heading", { name: "NECESSARY" })).toBeInTheDocument();
   });
 });
 
 describe("PT-30 [HUS-07, RF-16, RIU-06] Proyección de Muerte Súbita", () => {
+  let finalizarAudio: (() => void) | undefined;
+
   beforeEach(() => {
     vi.clearAllMocks();
+    finalizarAudio = undefined;
+    mockReproducirPalabra.mockImplementation(() => new Promise<void>((resolve) => {
+      finalizarAudio = resolve;
+    }));
     mockEvaluacionApi.obtenerEstado.mockResolvedValue({
       ...estadoBase,
       tipo_ronda: "muerte_subita",
@@ -78,7 +113,27 @@ describe("PT-30 [HUS-07, RF-16, RIU-06] Proyección de Muerte Súbita", () => {
 
     expect(await screen.findByText("MUERTE SÚBITA")).toBeInTheDocument();
     expect(screen.getByText("NIVEL ACTIVO: Media")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: /necessary/i })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /necessary/i })).not.toBeInTheDocument();
+    await act(async () => {
+      finalizarAudio?.();
+    });
+    expect(screen.queryByRole("heading", { name: /necessary/i })).not.toBeInTheDocument();
+  });
+
+  it("revela la palabra de Muerte Súbita al abrirse la votación", async () => {
+    mockEvaluacionApi.obtenerEstado.mockResolvedValue({
+      ...estadoBase,
+      votacion_abierta: true,
+      tipo_ronda: "muerte_subita",
+      ronda_actual: 2,
+      palabra: { ...estadoBase.palabra, nivel_mcer: "Media" },
+    });
+    mockEvaluacionApi.obtenerVotosTurno.mockResolvedValue([]);
+    mockJuecesApi.listar.mockResolvedValue([]);
+
+    renderWithTorneo(<ProyeccionPage />);
+
+    expect(await screen.findByRole("heading", { name: /necessary/i })).toBeInTheDocument();
   });
 });
 

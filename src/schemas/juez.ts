@@ -1,7 +1,8 @@
 import { z } from "zod";
+import { nombrePersonaSchema } from "./common";
 
 export const crearJuezSchema = z.object({
-  nombre: z.string().min(3, "El nombre debe tener al menos 3 caracteres"),
+  nombre: nombrePersonaSchema,
 });
 
 export type CrearJuezForm = z.infer<typeof crearJuezSchema>;

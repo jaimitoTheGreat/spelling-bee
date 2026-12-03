@@ -29,6 +29,21 @@ export function DashboardPage() {
     enabled: !!torneoActual,
   });
 
+  const { data: evaluacionesParticipantes } = useQuery({
+    queryKey: ["participantes-evaluados-ronda", torneoActual?.id, estado?.ronda_actual],
+    queryFn: async () => {
+      const consulta = supabase
+        .from("evaluaciones")
+        .select("participante_id")
+        .eq("torneo_id", torneoActual!.id)
+        .eq("ronda_actual", estado?.ronda_actual || 1);
+      const { data, error } = await consulta;
+      if (error) throw new Error(error.message);
+      return data ?? [];
+    },
+    enabled: !!torneoActual && !!estado,
+  });
+
   const { data: palabras } = useQuery({
     queryKey: ["vocabulario-sin-usar", torneoActual?.id, estado?.ronda_actual],
     queryFn: () => vocabularioApi.listar(torneoActual!.id, {
@@ -149,7 +164,11 @@ export function DashboardPage() {
     },
     onSuccess: (_, nuevoModo) => {
       if (torneoActual) {
-        const torneoActualizado = { ...torneoActual, modo_automatizacion: nuevoModo as any };
+        const modoValido: "automatico" | "semiautomatico" | "manual" =
+          nuevoModo === "automatico" || nuevoModo === "semiautomatico" || nuevoModo === "manual"
+          ? nuevoModo
+          : "semiautomatico";
+        const torneoActualizado = { ...torneoActual, modo_automatizacion: modoValido };
         setTorneoActual(torneoActualizado); // Actualiza el contexto global
       }
     }
@@ -159,7 +178,7 @@ export function DashboardPage() {
     if (estado?.tipo_ronda === 'muerte_subita' && votosTurno && jueces && votosTurno.length >= jueces.filter(j => j.estado === 'activo').length && estado.participante_actual_id) {
       resolverDesempateMutation.mutate();
     }
-  }, [votosTurno, estado?.tipo_ronda, estado?.participante_actual_id, jueces]);
+  }, [votosTurno, estado?.tipo_ronda, estado?.participante_actual_id, jueces, resolverDesempateMutation]);
 
   if (isLoading) return <div className="p-6 sb-mono">Cargando...</div>;
 
@@ -176,6 +195,12 @@ export function DashboardPage() {
   const enEspera = !estado?.participante_actual_id;
   const enTurno = estado?.participante_actual_id && !estado?.votacion_abierta;
   const enMuerteSubita = estado?.tipo_ronda === "muerte_subita";
+  const idsParticipantesEvaluados = new Set(
+    (evaluacionesParticipantes ?? []).map((evaluacion: { participante_id: string }) => evaluacion.participante_id)
+  );
+  const participantesPendientes = participantes?.data.filter(
+    (participante) => !idsParticipantesEvaluados.has(participante.id)
+  ) ?? [];
 
   let hayEmpateLider = false;
   if (clasificacion && clasificacion.length >= 2) {
@@ -185,8 +210,15 @@ export function DashboardPage() {
   const exportarCSV = () => {
     if (!clasificacion || clasificacion.length === 0) return;
     const headers = ["Posicion", "Nombre", "Institucion", "Nivel", "Puntos Totales"];
-    const filas = clasificacion.map((res, idx) => [idx + 1, res.participante.nombre, res.participante.institucion, res.puntajeTotal]);
-    const csvContent = [headers, ...filas].map(e => e.join(",")).join("\n");
+    const escapar = (valor: string | number) => `"${String(valor).replaceAll('"', '""').replaceAll("\r\n", "\n").replaceAll("\r", "\n")}"`;
+    const filas = clasificacion.map((res, idx) => [
+      idx + 1,
+      res.participante.nombre,
+      res.participante.institucion,
+      res.participante.nivel_academico,
+      res.puntajeTotal,
+    ]);
+    const csvContent = [headers, ...filas].map((fila) => fila.map(escapar).join(",")).join("\n");
     const blob = new Blob(["\uFEFF" + csvContent], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -268,14 +300,14 @@ export function DashboardPage() {
                 {torneoActual?.modo_automatizacion !== 'automatico' && (
                   <select className="sb-input" value={participanteSel} onChange={e => setParticipanteSel(e.target.value)}>
                     <option value="">Selecciona participante...</option>
-                    {participantes?.data.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+                    {participantesPendientes.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
                   </select>
                 )}
 
                 {torneoActual?.modo_automatizacion === 'manual' && (
                   <select className="sb-input" value={palabraSel} onChange={e => setPalabraSel(e.target.value)}>
                     <option value="">Selecciona palabra...</option>
-                    {palabras?.data.map(p => <option key={p.id} value={p.id}>{p.palabra} ({p.nivel_mcer})</option>)}
+                    {palabras?.data.filter(p => !p.usado).map(p => <option key={p.id} value={p.id}>{p.palabra} ({p.nivel_mcer})</option>)}
                   </select>
                 )}
 

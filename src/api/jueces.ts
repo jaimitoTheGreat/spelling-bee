@@ -1,5 +1,14 @@
 import { supabase } from "../lib/supabase";
 import type { Juez, RespuestaCreacionJuez } from "../types";
+import { crearJuezSchema } from "../schemas/juez";
+
+function validarNombreJuez(nombre: string): string {
+  const resultado = crearJuezSchema.safeParse({ nombre });
+  if (!resultado.success) {
+    throw new Error(resultado.error.issues[0]?.message ?? "Nombre de juez inválido.");
+  }
+  return resultado.data.nombre;
+}
 
 const CARACTERES_CODIGO = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
@@ -41,6 +50,7 @@ export const juecesApi = {
   },
 
   crear: async (torneoId: string, nombre: string): Promise<RespuestaCreacionJuez> => {
+    nombre = validarNombreJuez(nombre);
     // 1. Validar límite de 5 jueces
     const { count } = await supabase.from("jueces")
       .select("*", { count: "exact", head: true })
@@ -66,6 +76,7 @@ export const juecesApi = {
 
   importar: async (torneoId: string, nombres: string[]): Promise<RespuestaCreacionJuez[]> => {
     if (nombres.length === 0) throw new Error("No hay jueces para importar.");
+    nombres = nombres.map(validarNombreJuez);
 
     const { count, error: errorConteo } = await supabase.from("jueces")
       .select("id", { count: "exact", head: true })

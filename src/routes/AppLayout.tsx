@@ -3,7 +3,7 @@ import { useAuth } from "../auth/AuthContext";
 import { useTorneo } from "../context/ToneoContext";
 import { useState } from "react";
 import { LogoNova } from "../components/LogoNova";
-import { ArrowRightLeft, HelpCircle, MonitorPlay, Trophy } from "lucide-react";
+import { ArrowRightLeft, HelpCircle, Trophy, Lock, LogOut } from "lucide-react";
 
 export function AppLayout() {
   const { user, logout } = useAuth();
@@ -19,7 +19,7 @@ export function AppLayout() {
   const linkClass = ({ isActive }: { isActive: boolean }) =>
     `block px-4 py-2 rounded-md transition-colors text-sm font-medium ${
       isActive
-        ? "bg-[var(--gold)] text-[var(--ink)]"
+        ? "bg-[var(--gold)] text-[var(--ink)] border-l-4 border-[var(--ink)]"
         : "text-[var(--champagne)] hover:bg-[var(--graphite)]"
     }`;
 
@@ -54,7 +54,12 @@ export function AppLayout() {
           <span className="text-xs text-[var(--muted)] hidden md:block">
             {user?.nombre} ({user?.rol})
           </span>
-          <button onClick={handleLogout} className="sb-btn sb-btn-secondary sb-btn-sm">
+          <button
+            onClick={handleLogout}
+            className="sb-btn sb-btn-sm flex items-center gap-2 border border-[var(--vermilion)] text-[var(--vermilion)] hover:bg-[var(--vermilion)]/10"
+            aria-label="Cerrar sesión"
+          >
+            <LogOut size={16} aria-hidden="true" />
             Cerrar sesión
           </button>
         </div>
@@ -104,16 +109,6 @@ export function AppLayout() {
                 <NavLink to="/vocabulario" className={linkClass} onClick={() => setMenuAbierto(false)}>
                   Vocabulario
                 </NavLink>
-                <a
-                  href="/proyeccion"
-                  target="_blank"
-                  rel="noreferrer"
-                  className={`${linkClass({ isActive: false })} flex items-center gap-2`}
-                  onClick={() => setMenuAbierto(false)}
-                >
-                  <MonitorPlay size={18} />
-                  Proyección de auditorio
-                </a>
               </>
             )}
 
@@ -125,7 +120,19 @@ export function AppLayout() {
           </nav>
 
           <div className="mt-auto pt-4 border-t border-[var(--rule)]">
-            <NavLink to="/ayuda" className={`${linkClass} flex items-center gap-2`} onClick={() => setMenuAbierto(false)}>
+            <NavLink
+              to="/cambiar-password"
+              className={(link) => `${linkClass(link)} flex items-center gap-2`}
+              onClick={() => setMenuAbierto(false)}
+            >
+              <Lock size={18} />
+              Cambiar contraseña
+            </NavLink>
+            <NavLink
+              to="/ayuda"
+              className={(link) => `${linkClass(link)} flex items-center gap-2`}
+              onClick={() => setMenuAbierto(false)}
+            >
               <HelpCircle size={18} />
               Ayuda y Soporte
             </NavLink>

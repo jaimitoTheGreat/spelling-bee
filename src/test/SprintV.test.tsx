@@ -1,7 +1,15 @@
 import * as XLSX from "xlsx";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { accesoJuezSchema, loginSchema } from "../schemas/auth";
+import {
+  accesoJuezSchema,
+  codigoSchema,
+  loginSchema,
+  nuevaPasswordSchema,
+  recuperarSchema,
+  registroSchema,
+} from "../schemas/auth";
 import { participanteSchema } from "../schemas/participante";
+import { nombrePersonaSchema, palabraFormularioSchema, palabraSchema } from "../schemas/common";
 import { parseArchivo, parseJuecesArchivo, parseParticipantesArchivo } from "../utils/fileParser";
 import { calcularCuposCorte, obtenerNivelRonda } from "../api/evaluacion";
 
@@ -52,6 +60,50 @@ describe("Código de juez [HUS-01, RF-05]", () => {
   });
 });
 
+describe("Registro y recuperación propios [HUS-01]", () => {
+  it("valida registro institucional y contraseñas coincidentes", () => {
+    expect(registroSchema.safeParse({
+      nombre: "Organizador Nova",
+      email: "organizador@novauniversitas.edu.mx",
+      password: "clave-segura",
+      confirmarPassword: "clave-segura",
+    }).success).toBe(true);
+
+    expect(registroSchema.safeParse({
+      nombre: "Organizador Nova",
+      email: "organizador@example.com",
+      password: "clave-segura",
+      confirmarPassword: "clave-segura",
+    }).success).toBe(false);
+
+    expect(registroSchema.safeParse({
+      nombre: "Organizador Nova",
+      email: "organizador@nova.edu",
+      password: "clave-segura",
+      confirmarPassword: "otra-clave",
+    }).success).toBe(false);
+  });
+
+  it("exige códigos de seis dígitos", () => {
+    expect(codigoSchema.safeParse({ codigo: "123456" }).success).toBe(true);
+    expect(codigoSchema.safeParse({ codigo: "ABC123" }).success).toBe(false);
+  });
+
+  it("valida recuperación y cambio de contraseña", () => {
+    expect(recuperarSchema.safeParse({
+      email: "organizador@novauniversitas.edu.mx",
+    }).success).toBe(true);
+    expect(nuevaPasswordSchema.safeParse({
+      password: "nueva-clave",
+      confirmarPassword: "nueva-clave",
+    }).success).toBe(true);
+    expect(nuevaPasswordSchema.safeParse({
+      password: "nueva-clave",
+      confirmarPassword: "distinta",
+    }).success).toBe(false);
+  });
+});
+
 describe("Datos académicos de participantes [HUS-03, RF-06]", () => {
   it("PT-05 acepta institución y nivel académico, pero lo requiere al registrar", () => {
     expect(participanteSchema.safeParse({
@@ -67,6 +119,25 @@ describe("Datos académicos de participantes [HUS-03, RF-06]", () => {
       grupo: "A",
     });
     expect(resultado.success).toBe(false);
+  });
+
+  it("permite nombres con acentos y guion, pero rechaza números y símbolos", () => {
+    expect(nombrePersonaSchema.safeParse("María-José O’Connor").success).toBe(true);
+    expect(nombrePersonaSchema.safeParse("Ana2 López").success).toBe(false);
+    expect(nombrePersonaSchema.safeParse("Ana <admin>").success).toBe(false);
+  });
+});
+
+describe("Validación de palabras y fonética", () => {
+  it("rechaza números/símbolos en palabras y mantiene libre la IPA", () => {
+    expect(palabraSchema.safeParse("mother-in-law").success).toBe(true);
+    expect(palabraSchema.safeParse("word123").success).toBe(false);
+    expect(palabraSchema.safeParse("word!").success).toBe(false);
+    expect(palabraFormularioSchema.safeParse({
+      palabra: "through",
+      ipa: "/θruː/",
+      nivel_mcer: "Media",
+    }).success).toBe(true);
   });
 });
 
@@ -93,6 +164,15 @@ describe("Importación JSON [HUS-04, RF-09/RF-10]", () => {
 });
 
 describe("Importación CSV [HUS-04, RF-10]", () => {
+  it("rechaza palabras duplicadas dentro del mismo archivo", async () => {
+    const archivo = createFile(
+      "vocabulario.csv",
+      "palabra,ipa,nivel_mcer\nExample,/example/,Fácil\n example ,/ejemplo/,Media",
+    );
+
+    await expect(parseArchivo(archivo)).rejects.toThrow(/Example.*repetida|repetida.*Example/i);
+  });
+
   it("PT-08 lee encabezados requeridos y normaliza los datos", async () => {
     const archivo = createFile(
       "vocabulario.csv",
@@ -166,6 +246,18 @@ describe("Importación de participantes y jueces", () => {
       { nombre: "Jo" },
     ]));
     await expect(parseJuecesArchivo(archivoInvalido)).rejects.toThrow(/Fila 1: El nombre debe tener al menos 3 caracteres/i);
+  });
+
+  it("rechaza nombres con números al importar personas", async () => {
+    const archivoJuez = createFile("jueces-invalidos.json", JSON.stringify([
+      { nombre: "Juez 2" },
+    ]));
+    const archivoParticipante = createFile("participantes-invalidos.json", JSON.stringify([
+      { nombre: "Ana 2", institucion: "Nova Universitas", nivel_academico: "Licenciatura" },
+    ]));
+
+    await expect(parseJuecesArchivo(archivoJuez)).rejects.toThrow(/solo letras/i);
+    await expect(parseParticipantesArchivo(archivoParticipante)).rejects.toThrow(/solo letras/i);
   });
 });
 

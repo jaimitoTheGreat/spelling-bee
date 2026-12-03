@@ -53,6 +53,7 @@ export function ParticipantesPage() {
       queryClient.invalidateQueries({ queryKey: ["participantes-metricas"] });
       reset();
     },
+    onError: (error) => alert(error.message),
   });
 
   const importarMutation = useMutation({
@@ -79,10 +80,21 @@ export function ParticipantesPage() {
       setParticipanteEditando(null);
       alert("Participante actualizado correctamente");
     },
+    onError: (error) => alert(error.message),
   });
 
   const intercambiarMutation = useMutation({
-    mutationFn: ({ id1, orden1, id2, orden2 }: any) => participantesApi.intercambiarOrden(id1, orden1, id2, orden2),
+    mutationFn: ({
+      id1,
+      orden1,
+      id2,
+      orden2,
+    }: {
+      id1: string;
+      orden1: number;
+      id2: string;
+      orden2: number;
+    }) => participantesApi.intercambiarOrden(id1, orden1, id2, orden2),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["participantes"] }),
   });
 
