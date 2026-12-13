@@ -5,7 +5,6 @@ import { juecesApi } from "../../api/jueces";
 import { crearJuezSchema, type CrearJuezForm } from "../../schemas/juez";
 import { useState } from "react";
 import { useTorneo } from "../../context/ToneoContext"; // <-- Corregido el typo
-import { descargarRespaldo } from "../../utils/backup";
 import { parseJuecesArchivo } from "../../utils/fileParser";
 
 export function JuecesPage() {
@@ -116,14 +115,12 @@ export function JuecesPage() {
   };
 
   const eliminarJuez = async (id: string, nombre: string) => {
-    if (!torneoActual || !window.confirm(`¿Preparar respaldo y eliminar permanentemente a ${nombre}?`)) return;
+    if (!torneoActual) return;
 
     setJuezEliminando(id);
     try {
-      const respaldo = await juecesApi.obtenerRespaldoEliminacion(torneoActual.id, id);
-      descargarRespaldo(`respaldo-juez-${nombre}-${id}`, respaldo);
-      if (!window.confirm("Se descargó el respaldo JSON. Confirma la eliminación permanente del juez.")) return;
-
+      await juecesApi.obtenerRespaldoEliminacion(torneoActual.id, id);
+      if (!window.confirm(`¿Eliminar permanentemente al juez ${nombre}?`)) return;
       await juecesApi.eliminar(torneoActual.id, id);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["jueces", torneoActual.id] }),
@@ -277,7 +274,7 @@ export function JuecesPage() {
                       onClick={() => void eliminarJuez(juez.id, juez.nombre)}
                       disabled={juezEliminando === juez.id}
                       className="sb-link text-[var(--vermilion)] ml-4 disabled:opacity-50"
-                      title="Descarga un respaldo antes de eliminar"
+                      title="Elimina el juez sin respaldo individual"
                     >
                       {juezEliminando === juez.id ? "Eliminando..." : "Eliminar"}
                     </button>

@@ -47,17 +47,16 @@ describe("PT-04 [HUS-01, RF-05] Gestión del límite de jueces", () => {
 
 });
 
-describe("PT-32 [HUS-10] Eliminación protegida por respaldo", () => {
+describe("PT-32 [HUS-10] Eliminación protegida", () => {
   beforeEach(() => vi.clearAllMocks());
   afterEach(() => vi.restoreAllMocks());
 
-  it("solicita y descarga el respaldo antes de confirmar la eliminación", async () => {
+  it("valida el juez y confirma la eliminación sin respaldo individual", async () => {
     mockJuecesApi.listar.mockResolvedValue([
       { id: "1", nombre: "Juez Inactivo", estado: "inactivo", codigo: "SB-1234" },
     ]);
     mockJuecesApi.obtenerRespaldoEliminacion.mockResolvedValue({ juez: { id: "1" } });
     mockJuecesApi.eliminar.mockResolvedValue(undefined);
-    mockDescargarRespaldo.mockImplementation(() => undefined);
     const confirmar = vi.spyOn(window, "confirm").mockReturnValue(true);
 
     renderWithTorneo(<JuecesPage />);
@@ -65,11 +64,8 @@ describe("PT-32 [HUS-10] Eliminación protegida por respaldo", () => {
 
     expect(await screen.findByText("Eliminar")).toBeInTheDocument();
     expect(mockJuecesApi.obtenerRespaldoEliminacion).toHaveBeenCalledWith("torneo-prueba", "1");
-    expect(mockDescargarRespaldo).toHaveBeenCalledWith(
-      "respaldo-juez-Juez Inactivo-1",
-      { juez: { id: "1" } },
-    );
-    expect(confirmar).toHaveBeenCalledTimes(2);
+    expect(mockDescargarRespaldo).not.toHaveBeenCalled();
+    expect(confirmar).toHaveBeenCalledTimes(1);
     expect(mockJuecesApi.eliminar).toHaveBeenCalledWith("torneo-prueba", "1");
   });
 
@@ -90,7 +86,7 @@ describe("PT-32 [HUS-10] Eliminación protegida por respaldo", () => {
     expect(alertar).toHaveBeenCalledWith(
       "No se puede eliminar al juez porque tiene votos históricos; se conservan para mantener el historial del torneo.",
     );
-    expect(confirmar).toHaveBeenCalledTimes(1);
+    expect(confirmar).toHaveBeenCalledTimes(0);
     expect(mockDescargarRespaldo).not.toHaveBeenCalled();
     expect(mockJuecesApi.eliminar).not.toHaveBeenCalled();
   });

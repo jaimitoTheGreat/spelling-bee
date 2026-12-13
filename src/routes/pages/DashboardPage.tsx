@@ -85,7 +85,11 @@ export function DashboardPage() {
   });
 
   const iniciarMutation = useMutation({
-    mutationFn: () => evaluacionApi.iniciarTurno(torneoActual!.id, participanteSel, palabraSel),
+    mutationFn: () => evaluacionApi.iniciarTurno(
+      torneoActual!.id,
+      participanteSel,
+      estado?.tipo_ronda === "muerte_subita" ? "" : palabraSel,
+    ),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["estado-concurso"] }),
   });
 

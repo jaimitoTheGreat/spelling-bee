@@ -9,7 +9,6 @@ import type { PalabraImportada } from "../../utils/fileParser";
 import type { NivelDificultad, Palabra } from "../../types"; 
 import { Trash2, Volume2 } from "lucide-react";
 import { useTorneo } from "../../context/ToneoContext";
-import { descargarRespaldo } from "../../utils/backup";
 import { palabraFormularioSchema, type PalabraFormulario } from "../../schemas/common";
 
 const LIMIT = 10;
@@ -88,17 +87,12 @@ export function VocabularioPage() {
   };
 
   const eliminarPalabra = async (palabra: Palabra) => {
-    if (!torneoActual || !window.confirm(`¿Preparar respaldo y eliminar "${palabra.palabra}"?`)) return;
+    if (!torneoActual) return;
 
     setPalabraEliminando(palabra.id);
     try {
-      const respaldo = await vocabularioApi.obtenerRespaldoEliminacion(
-        torneoActual.id,
-        palabra.id
-      );
-      descargarRespaldo(`respaldo-palabra-${palabra.palabra}-${palabra.id}`, respaldo);
-      if (!window.confirm("Se descargó el respaldo JSON. ¿Confirmas el borrado permanente de la palabra?")) return;
-
+      await vocabularioApi.obtenerRespaldoEliminacion(torneoActual.id, palabra.id);
+      if (!window.confirm(`¿Eliminar permanentemente la palabra "${palabra.palabra}"?`)) return;
       await vocabularioApi.eliminar(torneoActual.id, palabra.id);
       setPalabraSeleccionada(null);
       await Promise.all([
@@ -196,7 +190,7 @@ export function VocabularioPage() {
                         onClick={(e) => { e.stopPropagation(); void eliminarPalabra(p); }}
                         disabled={p.usado || palabraEliminando === p.id}
                         className="sb-link flex items-center gap-1 text-[var(--vermilion)] disabled:opacity-40"
-                        title={p.usado ? "Las palabras utilizadas se conservan en el historial" : "Descarga un respaldo antes de eliminar"}
+                        title={p.usado ? "Las palabras utilizadas se conservan en el historial" : "Elimina la palabra sin respaldo individual"}
                       >
                         <Trash2 size={16} />
                         {palabraEliminando === p.id ? "Eliminando..." : "Eliminar"}

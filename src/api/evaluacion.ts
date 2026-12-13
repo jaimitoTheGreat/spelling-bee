@@ -22,6 +22,10 @@ export function hayEmpateEnCorte(puntajesOrdenados: number[], cupos: number): bo
   return puntajesOrdenados.filter((puntaje) => puntaje === puntajeCorte).length > 1 && primerEmpate < cupos;
 }
 
+export function estadoElegibleParticipante(tipoRonda: "regular" | "muerte_subita"): "activo" | "desempate" {
+  return tipoRonda === "muerte_subita" ? "desempate" : "activo";
+}
+
 function seleccionarAleatorio<T>(items: T[]): T {
   if (items.length === 0) {
     throw new Error("No hay registros disponibles");
@@ -55,7 +59,7 @@ export const evaluacionApi = {
   iniciarTurno: async (torneoId: string, participanteId: string, palabraManualId?: string) => {
     const { data: estado, error: errorEstadoLectura } = await supabase
       .from("estado_concurso")
-      .select("ronda_actual")
+      .select("ronda_actual,tipo_ronda")
       .eq("torneo_id", torneoId)
       .single();
     if (errorEstadoLectura) throw new Error(errorEstadoLectura.message);
@@ -63,7 +67,7 @@ export const evaluacionApi = {
     if (!ronda) throw new Error("El torneo no tiene una ronda activa");
     const nivelPalabra = obtenerNivelRonda(ronda);
 
-    const estadoElegible = ronda === 1 ? "activo" : "activo";
+    const estadoElegible = estadoElegibleParticipante(estado?.tipo_ronda ?? "regular");
     const { data: participante, error: errorParticipante } = await supabase
       .from("participantes")
       .select("id")
@@ -111,7 +115,7 @@ export const evaluacionApi = {
   iniciarTurnoAutomatico: async (torneoId: string) => {
     const { data: estado, error: errorEstado } = await supabase
       .from("estado_concurso")
-      .select("ronda_actual")
+      .select("ronda_actual,tipo_ronda")
       .eq("torneo_id", torneoId)
       .single();
     if (errorEstado) throw new Error(errorEstado.message);
@@ -120,7 +124,7 @@ export const evaluacionApi = {
     const { data: participantes, error } = await supabase.from("participantes")
       .select("id")
       .eq("torneo_id", torneoId)
-      .eq("estado", "activo")
+      .eq("estado", estadoElegibleParticipante(estado.tipo_ronda))
       .order("orden_participacion", { ascending: true })
       .limit(50);
 
@@ -180,11 +184,49 @@ export const evaluacionApi = {
   },
 
   avanzarTurno: async (torneoId: string) => {
-    const { error } = await supabase.from("estado_concurso")
-      .update({ participante_actual_id: null, palabra_actual_id: null, votacion_abierta: false })
-      .eq("torneo_id", torneoId);
+    const { data: estado, error: errorEstado } = await supabase
+      .from("estado_concurso")
+      .select("participante_actual_id,palabra_actual_id,votacion_abierta")
+      .eq("torneo_id", torneoId)
+      .single();
+    if (errorEstado) throw new Error(errorEstado.message);
+    if (!estado?.participante_actual_id || !estado.palabra_actual_id) {
+      throw new Error("No hay un turno activo que pueda avanzarse");
+    }
+    if (!estado.votacion_abierta) {
+      throw new Error("Finaliza el turno antes de avanzar");
+    }
+
+    const [{ data: juecesActivos, error: errorJueces }, { data: votos, error: errorVotos }] =
+      await Promise.all([
+        supabase.from("jueces")
+          .select("id")
+          .eq("torneo_id", torneoId)
+          .eq("estado", "activo"),
+        supabase.from("evaluaciones")
+          .select("juez_id,enviado")
+          .eq("palabra_id", estado.palabra_actual_id),
+      ]);
+    if (errorJueces) throw new Error(errorJueces.message);
+    if (errorVotos) throw new Error(errorVotos.message);
+    if (!juecesActivos || juecesActivos.length === 0) {
+      throw new Error("No hay jueces activos. El avance está bloqueado.");
+    }
+
+    const idsJuecesActivos = new Set(juecesActivos.map((juez) => juez.id));
+    const idsConVoto = new Set(
+      (votos ?? [])
+        .filter((voto: { juez_id: string; enviado: boolean }) => voto.enviado && idsJuecesActivos.has(voto.juez_id))
+        .map((voto: { juez_id: string }) => voto.juez_id)
+    );
+    if (idsConVoto.size !== idsJuecesActivos.size) {
+      throw new Error(`Avance bloqueado: faltan ${idsJuecesActivos.size - idsConVoto.size} voto(s) de jueces activos.`);
+    }
+
+    const { error } = await supabase.rpc("avanzar_turno", {
+      p_torneo_id: torneoId,
+    });
     if (error) throw new Error(error.message);
-    await supabase.from("historial_eventos").insert([{ mensaje: "El organizador avanzó al siguiente turno", tipo: "ronda", torneo_id: torneoId }]);
   },
 
   cambiarRonda: async (torneoId: string, ronda: number, tipo: "regular" | "muerte_subita") => {
@@ -195,11 +237,33 @@ export const evaluacionApi = {
   },
 
   reiniciarTurno: async (torneoId: string) => {
-    const { data: estado } = await supabase.from("estado_concurso").select("*").eq("torneo_id", torneoId).single();
+    const { data: estado, error: errorEstado } = await supabase
+      .from("estado_concurso")
+      .select("participante_actual_id,palabra_actual_id,ronda_actual")
+      .eq("torneo_id", torneoId)
+      .single();
+    if (errorEstado) throw new Error(errorEstado.message);
     if (estado?.participante_actual_id) {
-      await supabase.from("evaluaciones").delete().eq("participante_id", estado.participante_actual_id);
-      await supabase.from("estado_concurso").update({ votacion_abierta: false }).eq("torneo_id", torneoId);
-      await supabase.from("historial_eventos").insert([{ mensaje: "Turno reiniciado. Votos borrados.", tipo: "alerta", torneo_id: torneoId }]);
+      let consulta = supabase
+        .from("evaluaciones")
+        .delete()
+        .eq("torneo_id", torneoId)
+        .eq("participante_id", estado.participante_actual_id);
+      if (estado.palabra_actual_id) consulta = consulta.eq("palabra_id", estado.palabra_actual_id);
+      if (estado.ronda_actual) consulta = consulta.eq("ronda_actual", estado.ronda_actual);
+      const { error: errorVotos } = await consulta;
+      if (errorVotos) throw new Error(errorVotos.message);
+
+      const { error: errorEstadoActual } = await supabase
+        .from("estado_concurso")
+        .update({ votacion_abierta: false })
+        .eq("torneo_id", torneoId);
+      if (errorEstadoActual) throw new Error(errorEstadoActual.message);
+
+      const { error: errorHistorial } = await supabase
+        .from("historial_eventos")
+        .insert([{ mensaje: "Turno reiniciado. Votos del turno borrados.", tipo: "alerta", torneo_id: torneoId }]);
+      if (errorHistorial) throw new Error(errorHistorial.message);
     }
   },
 

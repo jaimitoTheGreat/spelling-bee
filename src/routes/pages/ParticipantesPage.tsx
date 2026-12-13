@@ -6,7 +6,6 @@ import { participantesApi } from "../../api/participantes";
 import { participanteSchema, type ParticipanteForm } from "../../schemas/participante";
 import type { EstadoParticipante, Participante } from "../../types";
 import { useTorneo } from "../../context/ToneoContext";
-import { descargarRespaldo } from "../../utils/backup";
 import { parseParticipantesArchivo, type ParticipanteImportado } from "../../utils/fileParser";
 
 const LIMIT = 10;
@@ -120,20 +119,12 @@ export function ParticipantesPage() {
   };
 
   const eliminarParticipante = async (participante: Participante) => {
-    if (!torneoActual || !window.confirm(`¿Preparar respaldo y eliminar a ${participante.nombre}?`)) return;
+    if (!torneoActual) return;
 
     setParticipanteEliminando(participante.id);
     try {
-      const respaldo = await participantesApi.obtenerRespaldoEliminacion(
-        torneoActual.id,
-        participante.id
-      );
-      descargarRespaldo(
-        `respaldo-participante-${participante.nombre}-${participante.id}`,
-        respaldo
-      );
-      if (!window.confirm("Se descargó el respaldo JSON. ¿Confirmas el borrado permanente?")) return;
-
+      await participantesApi.obtenerRespaldoEliminacion(torneoActual.id, participante.id);
+      if (!window.confirm(`¿Eliminar permanentemente a ${participante.nombre}?`)) return;
       await participantesApi.eliminar(torneoActual.id, participante.id);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["participantes"] }),

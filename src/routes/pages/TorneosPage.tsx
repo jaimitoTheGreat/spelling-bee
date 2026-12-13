@@ -8,7 +8,7 @@ import { LogoNova } from "../../components/LogoNova";
 import { useAuth } from "../../auth/AuthContext";
 import { resultadosApi } from "../../api/resultados";
 import { torneosApi } from "../../api/torneos";
-import { descargarRespaldo } from "../../utils/backup";
+import { descargarRespaldoExcelTorneo } from "../../utils/backup";
 
 export function TorneosPage() {
   const { logout } = useAuth();
@@ -106,13 +106,13 @@ export function TorneosPage() {
   };
 
   const eliminarTorneo = async (torneo: Torneo) => {
-    if (!window.confirm(`¿Preparar respaldo completo y eliminar permanentemente "${torneo.nombre}"?`)) return;
+    if (!window.confirm(`¿Descargar respaldo y eliminar permanentemente "${torneo.nombre}"?`)) return;
 
     setTorneoEliminando(torneo.id);
     try {
       const respaldo = await torneosApi.obtenerRespaldoEliminacion(torneo.id);
-      descargarRespaldo(`respaldo-torneo-${torneo.nombre}-${torneo.id}`, respaldo);
-      if (!window.confirm("Se descargó un respaldo con los datos del torneo, jueces, participantes, vocabulario, votos e historial. ¿Confirmas el borrado permanente?")) return;
+      descargarRespaldoExcelTorneo(`respaldo-torneo-${torneo.nombre}-${torneo.id}`, respaldo);
+      if (!window.confirm("Se descargó el respaldo Excel. ¿Confirmas el borrado permanente?")) return;
 
       await torneosApi.eliminar(torneo.id);
       if (torneoActual?.id === torneo.id) limpiarTorneo();
@@ -305,7 +305,7 @@ export function TorneosPage() {
                   onClick={() => void eliminarTorneo(t)}
                   disabled={torneoEliminando === t.id}
                   className="sb-link mt-3 flex items-center gap-2 text-[var(--vermilion)] disabled:opacity-50"
-                  title="Descarga un respaldo completo antes de eliminar"
+                  title="Descarga el respaldo completo en Excel antes de eliminar"
                 >
                   <Trash2 size={16} />
                   {torneoEliminando === t.id ? "Eliminando..." : "Eliminar torneo"}
