@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
 import { describe, it, expect, vi, beforeEach } from "vitest";
@@ -37,13 +37,14 @@ function renderPanel() {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
-  return render(
+  const view = render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter>
         <PanelJuezPage />
       </MemoryRouter>
     </QueryClientProvider>,
   );
+  return { ...view, queryClient };
 }
 
 describe("PT-27 [HUS-05, RF-12] Bloqueo de votación oral", () => {
@@ -143,5 +144,63 @@ describe("PT-28 [HUS-05, RF-11/RF-12] Puntuación y corrección", () => {
 
     expect(screen.getAllByRole("button", { name: "2" }).every((button) => !button.hasAttribute("disabled"))).toBe(true);
     expect(screen.getByRole("button", { name: /ENVIAR VOTO OFICIAL/i })).toBeEnabled();
+  });
+
+  it("muestra el nombre del juez en el encabezado", async () => {
+    mockEvaluacionApi.obtenerEstado.mockResolvedValue({
+      participante_actual_id: "participante-prueba",
+      palabra_actual_id: "palabra-prueba",
+      votacion_abierta: true,
+      tipo_ronda: "regular",
+      ronda_actual: 1,
+      participante: { nombre: "Ana", institucion: "UNAM" },
+      palabra: { palabra: "necessary", ipa: "/IPA/", audio_url: null },
+    });
+    mockEvaluacionApi.obtenerMiVoto.mockResolvedValue(null);
+
+    renderPanel();
+
+    expect(await screen.findByText("Juez")).toBeInTheDocument();
+  });
+
+  it("reinicia el puntaje si cambia el participante y la palabra del turno", async () => {
+    mockEvaluacionApi.obtenerEstado.mockResolvedValue({
+      participante_actual_id: "participante-1",
+      palabra_actual_id: "palabra-1",
+      votacion_abierta: true,
+      tipo_ronda: "regular",
+      ronda_actual: 1,
+      participante: { nombre: "Ana", institucion: "UNAM" },
+      palabra: { palabra: "necessary", ipa: "/IPA/", audio_url: null },
+    });
+    mockEvaluacionApi.obtenerMiVoto.mockResolvedValue(null);
+
+    const { queryClient } = renderPanel();
+    const botonesTres = await screen.findAllByRole("button", { name: "3" });
+    const botonesDos = screen.getAllByRole("button", { name: "2" });
+    const botonesUno = screen.getAllByRole("button", { name: "1" });
+    fireEvent.click(botonesTres[0]);
+    fireEvent.click(botonesDos[1]);
+    fireEvent.click(botonesUno[2]);
+
+    expect(await screen.findByText((_, element) =>
+      element?.tagName === "SPAN" && element.textContent?.trim() === "6 / 9",
+    )).toBeInTheDocument();
+
+    act(() => {
+      queryClient.setQueryData(["estado-concurso-juez", "torneo-prueba"], {
+        participante_actual_id: "participante-2",
+        palabra_actual_id: "palabra-2",
+        votacion_abierta: true,
+        tipo_ronda: "regular",
+        ronda_actual: 1,
+        participante: { nombre: "Beatriz", institucion: "UNAM" },
+        palabra: { palabra: "different", ipa: "/IPA/", audio_url: null },
+      });
+    });
+
+    expect(await screen.findByText((_, element) =>
+      element?.tagName === "SPAN" && element.textContent?.trim() === "0 / 9",
+    )).toBeInTheDocument();
   });
 });

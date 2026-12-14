@@ -51,6 +51,7 @@ export interface Evaluacion {
   enviado: boolean;
   torneo_id?: string; // <-- Agregar
   ronda_actual?: number;
+  muerte_subita_intento?: number | null;
 }
 
 export interface EstadoConcurso {
@@ -65,6 +66,7 @@ export interface EstadoConcurso {
   secuencia_resultados: string[];
   indice_secuencia: number;
   mostrando_resultados: boolean;
+  muerte_subita_intento?: number;
 }
 
 export const CRITERIOS = [

@@ -50,6 +50,7 @@ const estadoBase = {
   secuencia_resultados: [],
   indice_secuencia: 0,
   mostrando_resultados: false,
+  muerte_subita_intento: 0,
   participante: null,
   palabra: null,
 };
@@ -73,13 +74,19 @@ function configureMocks({
   modo?: "automatico" | "semiautomatico" | "manual";
   estado?: typeof estadoBase | Record<string, unknown>;
   jueces?: Array<{ id: string; nombre: string; estado: "activo" | "inactivo"; codigo: string }>;
-  votos?: Array<{ juez_id: string; criterios: Record<string, number> }>;
+  votos?: Array<{
+    juez_id: string;
+    participante_id?: string;
+    enviado?: boolean;
+    criterios: Record<string, number>;
+  }>;
 } = {}) {
   vi.clearAllMocks();
   mockEvaluacionApi.obtenerEstado.mockResolvedValue(estado);
   mockEvaluacionApi.obtenerVotosTurno.mockResolvedValue(votos);
   mockEvaluacionApi.iniciarTurno.mockResolvedValue(undefined);
   mockEvaluacionApi.iniciarTurnoAutomatico.mockResolvedValue(undefined);
+  mockEvaluacionApi.resolverDesempateAutomatico.mockResolvedValue(undefined);
   mockParticipantesApi.listar.mockResolvedValue(participantes);
   mockJuecesApi.listar.mockResolvedValue(jueces);
   mockVocabularioApi.listar.mockResolvedValue(palabras);
@@ -121,6 +128,25 @@ describe("PT-21 [HUS-06, RF-02/RF-03] Modo automático", () => {
     expect(screen.getAllByRole("combobox")).toHaveLength(1);
     fireEvent.click(boton);
     await waitFor(() => expect(mockEvaluacionApi.iniciarTurnoAutomatico).toHaveBeenCalledWith("torneo-prueba"));
+  });
+
+  it("inicializa la ronda y renueva las listas usadas por la selección automática", async () => {
+    const view = configureMocks({
+      modo: "automatico",
+      estado: { ...estadoBase, total_rondas: null },
+    });
+    const invalidar = vi.spyOn(view.queryClient, "invalidateQueries");
+    mockEvaluacionApi.configurarRondas.mockResolvedValue(undefined);
+
+    fireEvent.click(await screen.findByRole("button", { name: /Iniciar Torneo Oficial/i }));
+
+    await waitFor(() => expect(mockEvaluacionApi.configurarRondas).toHaveBeenCalledWith("torneo-prueba"));
+    await waitFor(() => expect(invalidar).toHaveBeenCalledWith(
+      expect.objectContaining({ queryKey: ["participantes-evaluados-ronda", "torneo-prueba"] }),
+    ));
+    expect(invalidar).toHaveBeenCalledWith(
+      expect.objectContaining({ queryKey: ["participantes-ordenados", "torneo-prueba"] }),
+    );
   });
 });
 
@@ -174,10 +200,14 @@ describe("Bloqueo de avance al 100 % [HUS-05, RF-13]", () => {
   }));
   const votosDeCuatro = cincoJueces.slice(0, 4).map((juez) => ({
     juez_id: juez.id,
+    participante_id: "p1",
+    enviado: true,
     criterios: { deletreo: 3, pronunciacion: 3, fluidez: 3 },
   }));
   const votosDeCinco = cincoJueces.map((juez) => ({
     juez_id: juez.id,
+    participante_id: "p1",
+    enviado: true,
     criterios: { deletreo: 3, pronunciacion: 3, fluidez: 3 },
   }));
 
@@ -203,5 +233,49 @@ describe("Bloqueo de avance al 100 % [HUS-05, RF-13]", () => {
     const siguiente = await screen.findByRole("button", { name: /Siguiente Turno/i });
     expect(siguiente).toBeDisabled();
     expect(screen.getByText(/no hay jueces activos/i)).toBeInTheDocument();
+  });
+});
+
+describe("Muerte Súbita automática", () => {
+  const juez = { id: "j1", nombre: "Juez 1", estado: "activo" as const, codigo: "SB-1234" };
+  const estadoMuerteSubita = {
+    ...estadoBase,
+    participante_actual_id: "p1",
+    palabra_actual_id: "w1",
+    votacion_abierta: true,
+    tipo_ronda: "muerte_subita",
+    muerte_subita_intento: 1,
+  };
+
+  it("resuelve solo cuando el voto oficial del turno está completo", async () => {
+    configureMocks({
+      estado: estadoMuerteSubita,
+      jueces: [juez],
+      votos: [{
+        juez_id: juez.id,
+        participante_id: "p1",
+        enviado: true,
+        criterios: { deletreo: 3, pronunciacion: 3, fluidez: 3 },
+      }],
+    });
+
+    await waitFor(() => expect(mockEvaluacionApi.resolverDesempateAutomatico)
+      .toHaveBeenCalledWith("torneo-prueba"));
+  });
+
+  it("no resuelve con votos incompletos o no oficiales", async () => {
+    configureMocks({
+      estado: estadoMuerteSubita,
+      jueces: [juez],
+      votos: [{
+        juez_id: juez.id,
+        participante_id: "p1",
+        enviado: false,
+        criterios: { deletreo: 3, pronunciacion: 3, fluidez: 3 },
+      }],
+    });
+
+    await screen.findByRole("heading", { name: "Control de Turnos" });
+    expect(mockEvaluacionApi.resolverDesempateAutomatico).not.toHaveBeenCalled();
   });
 });

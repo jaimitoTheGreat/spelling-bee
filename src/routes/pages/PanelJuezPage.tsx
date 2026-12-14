@@ -42,7 +42,12 @@ export function PanelJuezPage() {
     setEditando(false);
     setErrorMsg("");
     setCargadoInicial(false);
-  }, [estado?.participante_actual_id]);
+  }, [
+    estado?.participante_actual_id,
+    estado?.palabra_actual_id,
+    estado?.ronda_actual,
+    estado?.muerte_subita_intento,
+  ]);
 
   useEffect(() => {
     if (miVoto && miVoto.criterios && !cargadoInicial) {
@@ -81,6 +86,9 @@ export function PanelJuezPage() {
         criterios: puntos,
         enviado: true,
         ronda_actual: estado.ronda_actual,
+        muerte_subita_intento: estado.tipo_ronda === "muerte_subita"
+          ? estado.muerte_subita_intento ?? null
+          : null,
       });
     },
     onSuccess: async () => {
@@ -114,15 +122,21 @@ export function PanelJuezPage() {
   if (!estado?.participante_actual_id) {
     return (
       <div className="min-h-screen bg-[var(--lacquer)] flex flex-col animate-fade-in">
-        <header className="bg-[var(--raised)] border-b border-[var(--rule)] p-4 flex justify-between items-center shadow-sm">
-          <LogoNova size="md" />
-          <button
-            onClick={logout}
-            className="sb-btn sb-btn-sm flex items-center gap-2 border border-[var(--vermilion)] text-[var(--vermilion)] hover:bg-[var(--vermilion)]/10"
-            aria-label="Cerrar sesión"
-          >
-            <LogOut size={16} aria-hidden="true" /> Salir
-          </button>
+        <header className="bg-[var(--raised)] border-b border-[var(--rule)] p-2 sm:p-4 flex justify-between items-center gap-2 shadow-sm">
+          <span className="sm:hidden"><LogoNova size="sm" /></span>
+          <span className="hidden sm:block"><LogoNova size="md" /></span>
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="max-w-[30vw] break-words text-right text-xs font-bold text-[var(--champagne)] sm:max-w-none sm:text-sm">
+              {user?.nombre}
+            </span>
+            <button
+              onClick={logout}
+              className="sb-btn sb-btn-sm flex shrink-0 items-center gap-2 border border-[var(--vermilion)] px-2 text-[var(--vermilion)] hover:bg-[var(--vermilion)]/10 sm:px-3"
+              aria-label="Cerrar sesión"
+            >
+              <LogOut size={16} aria-hidden="true" /> <span className="hidden sm:inline">Salir</span>
+            </button>
+          </div>
         </header>
         <div className="flex-1 flex flex-col items-center justify-center p-6 text-center">
           <div className="sb-panel p-12 max-w-2xl w-full animate-scale-in">
@@ -145,24 +159,27 @@ export function PanelJuezPage() {
 
   const abierta = estado.votacion_abierta;
   const votado = miVoto?.enviado && !editando;
-  const totalSel = Object.values(puntos).reduce((a, b) => a + b, 0);
+  const totalSel = CRITERIOS.reduce((total, [id]) => total + (puntos[id] ?? 0), 0);
   const completa = CRITERIOS.every(([id]) => puntos[id] !== undefined);
 
   return (
     <div className="min-h-screen bg-[var(--lacquer)] flex flex-col animate-fade-in">
-      <header className="bg-[var(--raised)] border-b border-[var(--rule)] p-4 flex justify-between items-center shadow-sm relative z-10">
-        <LogoNova size="md" />
-        <div className="flex items-center gap-4">
-          <div className="text-right hidden sm:block">
-            <p className="text-sm font-bold text-[var(--champagne)] flex items-center justify-end gap-2"><User size={16} /> {user?.nombre}</p>
-            <p className="text-xs text-[var(--gold)] font-mono uppercase tracking-widest">Juez Evaluador</p>
+      <header className="bg-[var(--raised)] border-b border-[var(--rule)] p-2 sm:p-4 flex justify-between items-center gap-2 shadow-sm relative z-10">
+        <span className="sm:hidden"><LogoNova size="sm" /></span>
+        <span className="hidden sm:block"><LogoNova size="md" /></span>
+        <div className="flex min-w-0 items-center gap-2 sm:gap-4">
+          <div className="min-w-0 max-w-[30vw] text-right sm:max-w-none">
+            <p className="break-words text-xs font-bold text-[var(--champagne)] sm:flex sm:items-center sm:justify-end sm:gap-2 sm:text-sm">
+              <User size={16} className="hidden sm:inline" /> {user?.nombre}
+            </p>
+            <p className="hidden text-xs text-[var(--gold)] font-mono uppercase tracking-widest sm:block">Juez Evaluador</p>
           </div>
           <button
             onClick={logout}
-            className="sb-btn sb-btn-sm flex items-center gap-2 border border-[var(--vermilion)] text-[var(--vermilion)] hover:bg-[var(--vermilion)]/10"
+            className="sb-btn sb-btn-sm flex shrink-0 items-center gap-2 border border-[var(--vermilion)] px-2 text-[var(--vermilion)] hover:bg-[var(--vermilion)]/10 sm:px-3"
             aria-label="Cerrar sesión"
           >
-            <LogOut size={16} aria-hidden="true" /> Salir
+            <LogOut size={16} aria-hidden="true" /> <span className="hidden sm:inline">Salir</span>
           </button>
         </div>
       </header>

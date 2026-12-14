@@ -7,7 +7,7 @@ import { vocabularioApi } from "../../api/vocabulario";
 import { resultadosApi } from "../../api/resultados";
 import { HistorialActividad } from "../../components/HistorialActividad";
 import { reproducirPalabra } from "../../utils/audio";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useTorneo } from "../../context/ToneoContext";
 import { supabase } from "../../lib/supabase";
 
@@ -16,6 +16,7 @@ export function DashboardPage() {
   const queryClient = useQueryClient();
   const [participanteSel, setParticipanteSel] = useState("");
   const [palabraSel, setPalabraSel] = useState("");
+  const ultimoDesempateProcesado = useRef("");
 
   const { data: estado, isLoading } = useQuery({
     queryKey: ["estado-concurso", torneoActual?.id],
@@ -90,12 +91,23 @@ export function DashboardPage() {
       participanteSel,
       estado?.tipo_ronda === "muerte_subita" ? "" : palabraSel,
     ),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["estado-concurso"] }),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["estado-concurso", torneoActual?.id] }),
+        queryClient.invalidateQueries({ queryKey: ["vocabulario-sin-usar", torneoActual?.id] }),
+      ]);
+    },
   });
 
   const iniciarAutomaticoMutation = useMutation({
     mutationFn: () => evaluacionApi.iniciarTurnoAutomatico(torneoActual!.id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["estado-concurso"] }),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["estado-concurso", torneoActual?.id] }),
+        queryClient.invalidateQueries({ queryKey: ["vocabulario-sin-usar", torneoActual?.id] }),
+        queryClient.invalidateQueries({ queryKey: ["participantes-evaluados-ronda", torneoActual?.id] }),
+      ]);
+    },
   });
 
   const finalizarMutation = useMutation({
@@ -105,10 +117,13 @@ export function DashboardPage() {
 
   const avanzarMutation = useMutation({
     mutationFn: () => evaluacionApi.avanzarTurno(torneoActual!.id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["estado-concurso"] });
-      queryClient.invalidateQueries({ queryKey: ["participantes-ordenados"] });
-      queryClient.invalidateQueries({ queryKey: ["clasificacion"] });
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["estado-concurso", torneoActual?.id] }),
+        queryClient.invalidateQueries({ queryKey: ["participantes-ordenados", torneoActual?.id] }),
+        queryClient.invalidateQueries({ queryKey: ["participantes-evaluados-ronda", torneoActual?.id] }),
+        queryClient.invalidateQueries({ queryKey: ["clasificacion", torneoActual?.id] }),
+      ]);
     },
   });
 
@@ -124,7 +139,13 @@ export function DashboardPage() {
 
   const configurarRondasMutation = useMutation({
     mutationFn: () => evaluacionApi.configurarRondas(torneoActual!.id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["estado-concurso"] }),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["estado-concurso", torneoActual?.id] }),
+        queryClient.invalidateQueries({ queryKey: ["participantes-ordenados", torneoActual?.id] }),
+        queryClient.invalidateQueries({ queryKey: ["participantes-evaluados-ronda", torneoActual?.id] }),
+      ]);
+    },
   });
 
   const procesarCorteMutation = useMutation({
@@ -135,12 +156,16 @@ export function DashboardPage() {
       }
       return res;
     },
-    onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ["estado-concurso"] });
-      queryClient.invalidateQueries({ queryKey: ["empatados"] });
-      queryClient.invalidateQueries({ queryKey: ["clasificacion"] });
-      queryClient.invalidateQueries({ queryKey: ["torneos"] });
-      queryClient.invalidateQueries({ queryKey: ["torneos-ganadores"] });
+    onSuccess: async (data) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["estado-concurso", torneoActual?.id] }),
+        queryClient.invalidateQueries({ queryKey: ["empatados", torneoActual?.id] }),
+        queryClient.invalidateQueries({ queryKey: ["clasificacion", torneoActual?.id] }),
+        queryClient.invalidateQueries({ queryKey: ["participantes-ordenados", torneoActual?.id] }),
+        queryClient.invalidateQueries({ queryKey: ["participantes-evaluados-ronda", torneoActual?.id] }),
+        queryClient.invalidateQueries({ queryKey: ["torneos"] }),
+        queryClient.invalidateQueries({ queryKey: ["torneos-ganadores"] }),
+      ]);
       
       if (data?.empate) {
         alert("Se ha detectado un empate. Muerte Súbita activada. Inicia el turno del primer empatado.");
@@ -152,13 +177,20 @@ export function DashboardPage() {
 
   const resolverDesempateMutation = useMutation({
     mutationFn: () => evaluacionApi.resolverDesempateAutomatico(torneoActual!.id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["estado-concurso"] });
-      queryClient.invalidateQueries({ queryKey: ["empatados"] });
-      queryClient.invalidateQueries({ queryKey: ["clasificacion"] });
-      queryClient.invalidateQueries({ queryKey: ["torneos"] });
-      queryClient.invalidateQueries({ queryKey: ["torneos-ganadores"] });
-    }
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["estado-concurso", torneoActual?.id] }),
+        queryClient.invalidateQueries({ queryKey: ["empatados", torneoActual?.id] }),
+        queryClient.invalidateQueries({ queryKey: ["clasificacion", torneoActual?.id] }),
+        queryClient.invalidateQueries({ queryKey: ["participantes-ordenados", torneoActual?.id] }),
+        queryClient.invalidateQueries({ queryKey: ["participantes-evaluados-ronda", torneoActual?.id] }),
+        queryClient.invalidateQueries({ queryKey: ["torneos"] }),
+        queryClient.invalidateQueries({ queryKey: ["torneos-ganadores"] }),
+      ]);
+    },
+    onError: () => {
+      ultimoDesempateProcesado.current = "";
+    },
   });
 
     const cambiarModoMutation = useMutation({
@@ -178,18 +210,15 @@ export function DashboardPage() {
     }
   });
 
-  useEffect(() => {
-    if (estado?.tipo_ronda === 'muerte_subita' && votosTurno && jueces && votosTurno.length >= jueces.filter(j => j.estado === 'activo').length && estado.participante_actual_id) {
-      resolverDesempateMutation.mutate();
-    }
-  }, [votosTurno, estado?.tipo_ronda, estado?.participante_actual_id, jueces, resolverDesempateMutation]);
-
-  if (isLoading) return <div className="p-6 sb-mono">Cargando...</div>;
-
   const juecesActivos = jueces?.filter(j => j.estado === "activo") || [];
-  const votosRecibidos = votosTurno?.length || 0;
   const idsJuecesActivos = new Set(juecesActivos.map(j => j.id));
-  const idsQueYaVotaron = votosTurno?.map(v => v.juez_id) || [];
+  const votosOficialesTurno = (votosTurno ?? []).filter((voto) =>
+    voto.enviado &&
+    voto.participante_id === estado?.participante_actual_id &&
+    idsJuecesActivos.has(voto.juez_id),
+  );
+  const idsQueYaVotaron = [...new Set(votosOficialesTurno.map((voto) => voto.juez_id))];
+  const votosRecibidos = idsQueYaVotaron.length;
   const juecesFaltantes = juecesActivos.filter(j => !idsQueYaVotaron.includes(j.id));
   const votosValidos = idsQueYaVotaron.filter(id => idsJuecesActivos.has(id)).length;
   const votacionCompleta =
@@ -205,11 +234,59 @@ export function DashboardPage() {
   const participantesPendientes = participantes?.data.filter(
     (participante) => !idsParticipantesEvaluados.has(participante.id)
   ) ?? [];
+  const puntajePromedioTurno = votosOficialesTurno.length > 0
+    ? (
+      votosOficialesTurno.reduce(
+        (total, voto) => total + Object.values(voto.criterios).reduce((suma, criterio) => suma + Number(criterio || 0), 0),
+        0,
+      ) / votosOficialesTurno.length
+    ).toFixed(1)
+    : null;
+
+  const resolverDesempate = resolverDesempateMutation.mutate;
+  useEffect(() => {
+    if (
+      estado?.tipo_ronda !== "muerte_subita" ||
+      !estado.votacion_abierta ||
+      !estado.participante_actual_id ||
+      !estado.palabra_actual_id ||
+      !votacionCompleta ||
+      resolverDesempateMutation.isPending
+    ) {
+      return;
+    }
+
+    const claveTurno = `${estado.muerte_subita_intento ?? 0}:${estado.participante_actual_id}:${estado.palabra_actual_id}`;
+    if (ultimoDesempateProcesado.current === claveTurno) return;
+    ultimoDesempateProcesado.current = claveTurno;
+    resolverDesempate();
+  }, [
+    estado?.tipo_ronda,
+    estado?.votacion_abierta,
+    estado?.participante_actual_id,
+    estado?.palabra_actual_id,
+    estado?.muerte_subita_intento,
+    votacionCompleta,
+    resolverDesempateMutation.isPending,
+    resolverDesempate,
+    torneoActual,
+  ]);
+
+  const errorOperacion = [
+    configurarRondasMutation.error,
+    iniciarMutation.error,
+    iniciarAutomaticoMutation.error,
+    avanzarMutation.error,
+    procesarCorteMutation.error,
+    resolverDesempateMutation.error,
+  ].find((error): error is Error => error instanceof Error);
 
   let hayEmpateLider = false;
   if (clasificacion && clasificacion.length >= 2) {
     hayEmpateLider = clasificacion[0].puntajeTotal > 0 && clasificacion[0].puntajeTotal === clasificacion[1].puntajeTotal;
   }
+
+  if (isLoading) return <div className="p-6 sb-mono">Cargando...</div>;
 
   const exportarCSV = () => {
     if (!clasificacion || clasificacion.length === 0) return;
@@ -261,6 +338,12 @@ export function DashboardPage() {
         </div>
       </div>
 
+      {errorOperacion && (
+        <p role="alert" className="sb-panel border border-[var(--vermilion)] p-4 font-semibold text-[var(--vermilion)]">
+          {errorOperacion.message}
+        </p>
+      )}
+
       <div className="grid gap-6 xl:grid-cols-2">
         <div className="space-y-6 animate-slide-up delay-100 opacity-0">
           <div className={`sb-panel p-6 space-y-4 transition-colors ${enMuerteSubita ? 'border-[var(--vermilion)] bg-[var(--vermilion)]/5' : ''}`}>
@@ -270,7 +353,7 @@ export function DashboardPage() {
                 <div className="text-center mb-4">
                   <Skull size={48} className="mx-auto text-[var(--vermilion)] animate-pulse mb-2" />
                   <h2 className="text-2xl font-bold text-[var(--vermilion)] uppercase tracking-widest">Muerte Súbita</h2>
-                  <p className="text-sm text-[var(--muted)] mt-1">Los alumnos están deletreando. La ronda avanza automáticamente al terminar la votación.</p>
+                  <p className="text-sm text-[var(--muted)] mt-1">Cada participante empatado tendrá un nuevo turno. Se compararán sus puntajes de Muerte Súbita.</p>
                 </div>
                 <div className="space-y-2">
                   {empatados.map((p) => (
@@ -386,7 +469,7 @@ export function DashboardPage() {
              <h2 className="text-lg font-semibold sb-champagne mb-4">Resultados del Turno</h2>
              {votosRecibidos > 0 ? (
                <div className="text-center">
-                 <p className="sb-display text-6xl sb-gold">{(votosTurno!.reduce((acc, v) => acc + Object.values(v.criterios).reduce((a, b) => a + b, 0), 0) / votosRecibidos).toFixed(1)}</p>
+                 <p className="sb-display text-6xl sb-gold">{puntajePromedioTurno}</p>
                  <p className="text-sm text-[var(--muted)] mt-2">Promedio de {votosRecibidos} jueces</p>
                </div>
              ) : (
