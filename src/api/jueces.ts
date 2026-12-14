@@ -52,12 +52,12 @@ export const juecesApi = {
   crear: async (torneoId: string, nombre: string): Promise<RespuestaCreacionJuez> => {
     nombre = validarNombreJuez(nombre);
     // 1. Validar límite de 5 jueces
-    const { count } = await supabase.from("jueces")
+    const { count, error: errorConteo } = await supabase.from("jueces")
       .select("*", { count: "exact", head: true })
       .eq("torneo_id", torneoId)
       .eq("estado", "activo");
-      
-    if (count && count >= 5) throw new Error("Límite de 5 jueces activos alcanzado");
+    if (errorConteo) throw new Error(errorConteo.message);
+    if ((count ?? 0) >= 5) throw new Error("Límite de 5 jueces activos alcanzado");
 
     // 2. Generar código único
     const codigo = await generarCodigoDisponible(new Set());

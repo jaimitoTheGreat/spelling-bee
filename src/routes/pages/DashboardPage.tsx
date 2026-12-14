@@ -85,10 +85,10 @@ export function DashboardPage() {
     refetchInterval: 2000,
   });
 
-  const iniciarMutation = useMutation({
-    mutationFn: () => evaluacionApi.iniciarTurno(
+  const iniciarMutation = useMutation<void, Error, string>({
+    mutationFn: (participanteId) => evaluacionApi.iniciarTurno(
       torneoActual!.id,
-      participanteSel,
+      participanteId,
       estado?.tipo_ronda === "muerte_subita" ? "" : palabraSel,
     ),
     onSuccess: async () => {
@@ -370,12 +370,29 @@ export function DashboardPage() {
                       <span className="font-semibold text-[var(--champagne)]">{p.nombre}</span>
                       {estado?.participante_actual_id === p.id ? (
                         <span className="text-sm font-bold text-[var(--patina)] animate-pulse">Deletreando...</span>
+                      ) : torneoActual?.modo_automatizacion === "automatico" ? (
+                        <span className="text-sm text-[var(--muted)]">Pendiente de selección automática</span>
                       ) : (
-                        <button onClick={() => { setParticipanteSel(p.id); iniciarMutation.mutate(); }} className="sb-btn sb-btn-secondary sb-btn-sm" disabled={!!estado?.participante_actual_id}>Poner en Turno</button>
+                        <button
+                          onClick={() => iniciarMutation.mutate(p.id)}
+                          className="sb-btn sb-btn-secondary sb-btn-sm"
+                          disabled={!!estado?.participante_actual_id || iniciarMutation.isPending}
+                        >
+                          Poner en Turno
+                        </button>
                       )}
                     </div>
                   ))}
                 </div>
+                {!estado?.participante_actual_id && torneoActual?.modo_automatizacion === "automatico" && (
+                  <button
+                    onClick={() => iniciarAutomaticoMutation.mutate()}
+                    disabled={iniciarAutomaticoMutation.isPending}
+                    className="sb-btn sb-btn-primary w-full"
+                  >
+                    {iniciarAutomaticoMutation.isPending ? "Seleccionando..." : "Siguiente participante empatado (Auto)"}
+                  </button>
+                )}
               </div>
             ) : !estado?.total_rondas ? (
               <div className="text-center space-y-6 py-6">
@@ -410,8 +427,13 @@ export function DashboardPage() {
                 <div className="flex flex-col sm:flex-row gap-2 mt-2">
                   <button 
                     className="sb-btn sb-btn-primary flex-1" 
-                    disabled={(torneoActual?.modo_automatizacion !== 'automatico' && !participanteSel) || (torneoActual?.modo_automatizacion === 'manual' && !palabraSel)} 
-                    onClick={() => torneoActual?.modo_automatizacion === 'automatico' ? iniciarAutomaticoMutation.mutate() : iniciarMutation.mutate()}
+                    disabled={
+                      iniciarMutation.isPending ||
+                      iniciarAutomaticoMutation.isPending ||
+                      (torneoActual?.modo_automatizacion !== 'automatico' && !participanteSel) ||
+                      (torneoActual?.modo_automatizacion === 'manual' && !palabraSel)
+                    }
+                    onClick={() => torneoActual?.modo_automatizacion === 'automatico' ? iniciarAutomaticoMutation.mutate() : iniciarMutation.mutate(participanteSel)}
                   >
                     <Play size={16} className="mr-2"/> 
                     {torneoActual?.modo_automatizacion === 'automatico' ? "Siguiente Alumno (Auto)" : "Iniciar Turno"}

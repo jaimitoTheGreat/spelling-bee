@@ -70,6 +70,7 @@ function configureMocks({
   estado = estadoBase,
   jueces = [],
   votos = [],
+  empatados = [],
 }: {
   modo?: "automatico" | "semiautomatico" | "manual";
   estado?: typeof estadoBase | Record<string, unknown>;
@@ -80,6 +81,7 @@ function configureMocks({
     enviado?: boolean;
     criterios: Record<string, number>;
   }>;
+  empatados?: Array<{ id: string; nombre: string }>;
 } = {}) {
   vi.clearAllMocks();
   mockEvaluacionApi.obtenerEstado.mockResolvedValue(estado);
@@ -92,8 +94,11 @@ function configureMocks({
   mockVocabularioApi.listar.mockResolvedValue(palabras);
   mockResultadosApi.obtenerTablaClasificacion.mockResolvedValue([]);
 
-  mockFrom.mockImplementation(() => {
-    const secondEq = vi.fn().mockResolvedValue({ data: [], error: null });
+  mockFrom.mockImplementation((table: string) => {
+    const secondEq = vi.fn().mockResolvedValue({
+      data: table === "participantes" ? empatados : [],
+      error: null,
+    });
     const updateEq = vi.fn().mockResolvedValue({ data: null, error: null });
     return {
       select: vi.fn(() => ({ eq: vi.fn(() => ({ eq: secondEq })) })),
@@ -300,5 +305,44 @@ describe("Muerte Súbita automática", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Reintentar Muerte Súbita" }));
 
     await waitFor(() => expect(mockEvaluacionApi.resolverDesempateAutomatico).toHaveBeenCalledTimes(2));
+  });
+
+  it("inicia exactamente al participante empatado que se seleccionó", async () => {
+    configureMocks({
+      estado: {
+        ...estadoBase,
+        tipo_ronda: "muerte_subita",
+        muerte_subita_intento: 1,
+      },
+      empatados: [
+        { id: "p1", nombre: "Ana" },
+        { id: "p2", nombre: "Luis" },
+      ],
+    });
+
+    fireEvent.click((await screen.findAllByRole("button", { name: "Poner en Turno" }))[0]);
+
+    await waitFor(() => expect(mockEvaluacionApi.iniciarTurno)
+      .toHaveBeenCalledWith("torneo-prueba", "p1", ""));
+  });
+
+  it("ofrece iniciar el siguiente empatado automáticamente en modo automático", async () => {
+    configureMocks({
+      modo: "automatico",
+      estado: {
+        ...estadoBase,
+        tipo_ronda: "muerte_subita",
+        muerte_subita_intento: 1,
+      },
+      empatados: [
+        { id: "p1", nombre: "Ana" },
+        { id: "p2", nombre: "Luis" },
+      ],
+    });
+
+    fireEvent.click(await screen.findByRole("button", { name: /Siguiente participante empatado \(Auto\)/i }));
+
+    await waitFor(() => expect(mockEvaluacionApi.iniciarTurnoAutomatico)
+      .toHaveBeenCalledWith("torneo-prueba"));
   });
 });

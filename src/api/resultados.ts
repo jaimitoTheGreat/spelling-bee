@@ -25,7 +25,11 @@ export const resultadosApi = {
     if (errE) throw new Error(errE.message);
 
     const resultados = participantes.map((p) => {
-      const votosDelAlumno = evaluaciones.filter((e) => e.participante_id === p.id);
+      const votosDelAlumno = evaluaciones.filter((e) =>
+        e.participante_id === p.id &&
+        e.enviado &&
+        (e.muerte_subita_intento == null || e.muerte_subita_intento === 0)
+      );
       const puntajeTotal = votosDelAlumno.reduce((acc, voto) => {
         const sumaVoto = Object.values(voto.criterios as Record<string, number>).reduce((a, b) => a + b, 0);
         return acc + sumaVoto;
