@@ -155,7 +155,14 @@ export const evaluacionApi = {
     }
 
     const { error: errEstado } = await supabase.from("estado_concurso")
-      .update({ participante_actual_id: participanteId, palabra_actual_id: palabraId, votacion_abierta: false })
+      .update({
+        participante_actual_id: participanteId,
+        palabra_actual_id: palabraId,
+        votacion_abierta: false,
+        ...(estado.tipo_ronda === "muerte_subita" && (estado.muerte_subita_intento ?? 0) < 1
+          ? { muerte_subita_intento: 1 }
+          : {}),
+      })
       .eq("torneo_id", torneoId);
       
     if (errEstado) throw new Error(errEstado.message);
@@ -562,7 +569,14 @@ export const evaluacionApi = {
 
     const intento = estado.muerte_subita_intento ?? 0;
     if (intento < 1) {
-      throw new Error("La Muerte Súbita no tiene un intento activo. Vuelve a procesar el corte de ronda.");
+      const { error: errorReiniciarIntento } = await supabase.from("estado_concurso").update({
+        muerte_subita_intento: 1,
+        participante_actual_id: null,
+        palabra_actual_id: null,
+        votacion_abierta: false,
+      }).eq("torneo_id", torneoId);
+      if (errorReiniciarIntento) throw new Error(errorReiniciarIntento.message);
+      return { esperando: true, reiniciado: true };
     }
 
     const [
