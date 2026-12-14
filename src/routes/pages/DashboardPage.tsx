@@ -188,9 +188,6 @@ export function DashboardPage() {
         queryClient.invalidateQueries({ queryKey: ["torneos-ganadores"] }),
       ]);
     },
-    onError: () => {
-      ultimoDesempateProcesado.current = "";
-    },
   });
 
     const cambiarModoMutation = useMutation({
@@ -339,9 +336,21 @@ export function DashboardPage() {
       </div>
 
       {errorOperacion && (
-        <p role="alert" className="sb-panel border border-[var(--vermilion)] p-4 font-semibold text-[var(--vermilion)]">
-          {errorOperacion.message}
-        </p>
+        <div role="alert" className="sb-panel flex flex-wrap items-center gap-3 border border-[var(--vermilion)] p-4 font-semibold text-[var(--vermilion)]">
+          <span>{errorOperacion.message}</span>
+          {resolverDesempateMutation.error && estado?.tipo_ronda === "muerte_subita" && (
+            <button
+              className="sb-btn sb-btn-secondary ml-3"
+              onClick={() => {
+                ultimoDesempateProcesado.current = "";
+                resolverDesempateMutation.reset();
+                resolverDesempate();
+              }}
+            >
+              Reintentar Muerte Súbita
+            </button>
+          )}
+        </div>
       )}
 
       <div className="grid gap-6 xl:grid-cols-2">
@@ -414,6 +423,12 @@ export function DashboardPage() {
               </div>
             ) : (
               <div className="space-y-4">
+                {enMuerteSubita && (
+                  <div role="status" className="flex items-center justify-center gap-2 rounded-lg border border-[var(--vermilion)] bg-[var(--vermilion)]/15 px-4 py-3 text-center font-bold tracking-wider text-[var(--vermilion)]">
+                    <Skull size={20} />
+                    MUERTE SÚBITA · INTENTO {estado?.muerte_subita_intento ?? 1}
+                  </div>
+                )}
                 <div className="sb-inset p-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                   <div>
                     <p className="sb-mono sb-faint">Alumno en turno</p>
@@ -430,7 +445,7 @@ export function DashboardPage() {
                   <div className="space-y-4">
                     <div className={`p-4 rounded border ${votacionCompleta ? 'bg-green-500/10 border-green-500/50' : 'bg-red-500/10 border-red-500/50'}`}>
                       <p className={`text-sm font-bold flex items-center gap-2 ${votacionCompleta ? 'text-green-500' : 'text-red-500'}`}>
-                        {juecesActivos.length === 0 ? <><Lock size={16}/> Bloqueo de avance: no hay jueces activos</> : votacionCompleta ? <><CheckCircle2 size={16}/> Votación 100% completada</> : <><Lock size={16}/> Bloqueo de avance activo</>}
+                        {juecesActivos.length === 0 ? <><Lock size={16}/> Bloqueo de avance: no hay jueces activos</> : enMuerteSubita && resolverDesempateMutation.isPending ? <><Skull size={16}/> Calculando resultado de Muerte Súbita...</> : votacionCompleta ? <><CheckCircle2 size={16}/> Votación 100% completada</> : <><Lock size={16}/> Bloqueo de avance activo</>}
                       </p>
                       <p className="text-xs text-[var(--muted)] mt-1">Votos: {votosRecibidos} / {juecesActivos.length}</p>
                       {!votacionCompleta && juecesFaltantes.length > 0 && <p className="text-xs text-[var(--vermilion)] mt-2">Faltan: {juecesFaltantes.map(j => j.nombre).join(", ")}</p>}

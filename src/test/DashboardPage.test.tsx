@@ -278,4 +278,27 @@ describe("Muerte Súbita automática", () => {
     await screen.findByRole("heading", { name: "Control de Turnos" });
     expect(mockEvaluacionApi.resolverDesempateAutomatico).not.toHaveBeenCalled();
   });
+
+  it("marca la Muerte Súbita y solo reintenta una resolución fallida bajo petición", async () => {
+    configureMocks({
+      estado: estadoMuerteSubita,
+      jueces: [juez],
+      votos: [{
+        juez_id: juez.id,
+        participante_id: "p1",
+        enviado: true,
+        criterios: { deletreo: 3, pronunciacion: 3, fluidez: 3 },
+      }],
+    });
+    mockEvaluacionApi.resolverDesempateAutomatico
+      .mockRejectedValueOnce(new Error("No se pudo resolver el empate"))
+      .mockResolvedValueOnce(undefined);
+
+    expect(await screen.findByText("MUERTE SÚBITA · INTENTO 1")).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Reintentar Muerte Súbita" })).toBeInTheDocument();
+    expect(mockEvaluacionApi.resolverDesempateAutomatico).toHaveBeenCalledTimes(1);
+    fireEvent.click(await screen.findByRole("button", { name: "Reintentar Muerte Súbita" }));
+
+    await waitFor(() => expect(mockEvaluacionApi.resolverDesempateAutomatico).toHaveBeenCalledTimes(2));
+  });
 });
