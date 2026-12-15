@@ -165,6 +165,43 @@ describe("PT-31 [HUS-07, RF-17] Secuencia del Top 3", () => {
     expect(mockEq).toHaveBeenCalledWith("torneo_id", "torneo-prueba");
   });
 
+  it("muestra eliminados del intento de Muerte Súbita antes de reanudar el desempate", async () => {
+    mockEvaluacionApi.obtenerEstado.mockResolvedValue({
+      ...estadoBase,
+      participante_actual_id: null,
+      tipo_ronda: "muerte_subita",
+      ronda_actual: 2,
+      mostrando_resultados: true,
+      secuencia_resultados: ["Diego"],
+      indice_secuencia: 0,
+      cantidad_eliminados: 1,
+    });
+
+    renderWithTorneo(<ProyeccionPage />);
+
+    expect(await screen.findByText("Resultados Ronda 2")).toBeInTheDocument();
+    expect(screen.getByText("Diego")).toBeInTheDocument();
+    expect(screen.getByText("Eliminado")).toBeInTheDocument();
+  });
+
+  it("presenta los eliminados antes del Top 3 en la ronda final", async () => {
+    mockEvaluacionApi.obtenerEstado.mockResolvedValue({
+      ...estadoBase,
+      participante_actual_id: null,
+      ronda_actual: 3,
+      mostrando_resultados: true,
+      secuencia_resultados: ["Diego", "Celia", "Beto", "Ana"],
+      indice_secuencia: 1,
+      cantidad_eliminados: 1,
+    });
+
+    renderWithTorneo(<ProyeccionPage />);
+
+    expect(await screen.findByText("Tercer lugar")).toBeInTheDocument();
+    expect(screen.getByText("Celia")).toBeInTheDocument();
+    expect(screen.getByText("Posición 3 de 3")).toBeInTheDocument();
+  });
+
   it("reserva la posición de campeón para el último participante revelado", async () => {
     mockEvaluacionApi.obtenerEstado.mockResolvedValue({
       ...estadoBase,

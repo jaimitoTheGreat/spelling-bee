@@ -281,8 +281,8 @@ describe("Nivel de vocabulario por ronda [HUS-06, RF-14]", () => {
 });
 
 describe("Corte y cupos de clasificación [HUS-06, RF-15]", () => {
-  it("PT-15 conserva a todos los participantes en la ronda 1", () => {
-    expect(calcularCuposCorte(1, 9)).toBe(9);
+  it("PT-15 avanza una tercera parte en la ronda 1, redondeando hacia arriba", () => {
+    expect(calcularCuposCorte(1, 10)).toBe(4);
   });
 
   it("PT-16 avanza una tercera parte en la ronda 2, redondeando hacia arriba", () => {

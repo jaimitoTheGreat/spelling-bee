@@ -11,11 +11,9 @@ export function obtenerNivelRonda(ronda: number): "Fácil" | "Media" | "Difícil
 export function calcularCuposCorte(ronda: number, totalParticipantes: number): number {
   obtenerNivelRonda(ronda);
   if (totalParticipantes <= 0) return 0;
-  const cupos = ronda === 1
-    ? totalParticipantes
-    : ronda === 2
-      ? Math.ceil(totalParticipantes / 3)
-      : 3;
+  const cupos = ronda < 3
+    ? Math.ceil(totalParticipantes / 3)
+    : 3;
   return Math.min(cupos, totalParticipantes);
 }
 
@@ -433,20 +431,25 @@ export const evaluacionApi = {
       return { participante: p, puntajeTotal };
     }).sort((a, b) => b.puntajeTotal - a.puntajeTotal);
 
-    let secuencia: string[] = [];
+    const eliminados = res
+      .filter((resultado) => resultado.participante.estado === "eliminado")
+      .map((resultado) => resultado.participante.nombre);
+    let secuencia: string[];
     if (ronda === 3) {
-      secuencia = [...res.slice(0, 3)].reverse().map((r) => r.participante.nombre);
+      const top3 = res
+        .filter((resultado) => resultado.participante.estado === "clasificado")
+        .slice(0, 3)
+        .reverse()
+        .map((resultado) => resultado.participante.nombre);
+      secuencia = [...eliminados, ...top3];
     } else {
-      const pasan = calcularCuposCorte(ronda, res.length);
-      secuencia = res
-        .slice(pasan)
-        .filter((r) => r.participante.estado === "eliminado")
-        .map((r) => r.participante.nombre);
+      secuencia = eliminados;
     }
 
     const { error: errorEstado } = await supabase.from("estado_concurso").update({
       secuencia_resultados: secuencia,
       indice_secuencia: 0,
+      cantidad_eliminados: eliminados.length,
       mostrando_resultados: secuencia.length > 0,
       participante_actual_id: null,
       votacion_abierta: false,

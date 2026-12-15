@@ -86,8 +86,11 @@ export function ProyeccionPage() {
 
   if (estado?.mostrando_resultados) {
     const nombreActual = estado.secuencia_resultados[estado.indice_secuencia];
-    const esRondaFinal = estado.ronda_actual === 3;
-    const lugarTop3 = estado.secuencia_resultados.length - estado.indice_secuencia;
+    const cantidadEliminados = estado.cantidad_eliminados
+      ?? (estado.ronda_actual < 3 ? estado.secuencia_resultados.length : 0);
+    const esEliminacion = estado.indice_secuencia < cantidadEliminados;
+    const cantidadTop3 = estado.secuencia_resultados.length - cantidadEliminados;
+    const lugarTop3 = cantidadTop3 - (estado.indice_secuencia - cantidadEliminados);
     const tituloTop3 = lugarTop3 === 1 ? "¡Campeón!" : lugarTop3 === 2 ? "Segundo lugar" : "Tercer lugar";
 
     const avanzarSecuencia = async () => {
@@ -131,25 +134,25 @@ export function ProyeccionPage() {
 
         <main className="flex-1 w-full flex flex-col items-center justify-center py-8">
           <h1 className="sb-display text-3xl sm:text-4xl md:text-6xl text-[var(--champagne)] mb-8 md:mb-14 animate-slide-down">
-            {esRondaFinal ? "Top 3 Ganadores" : `Resultados Ronda ${estado.ronda_actual}`}
+            {estado.ronda_actual === 3 && !esEliminacion ? "Top 3 Ganadores" : `Resultados Ronda ${estado.ronda_actual}`}
           </h1>
 
           {nombreActual ? (
             <div className="animate-scale-in">
-              {esRondaFinal ? (
+              {!esEliminacion ? (
                 <Medal size={88} className="text-[var(--gold)] mx-auto mb-5 md:w-28 md:h-28" />
               ) : (
                 <XCircle size={88} className="text-[var(--vermilion)] mx-auto mb-5 md:w-28 md:h-28" />
               )}
               <p className="text-xl sm:text-3xl md:text-5xl text-[var(--muted)] font-semibold mb-4">
-                {esRondaFinal ? tituloTop3 : "Eliminado"}
+                {esEliminacion ? "Eliminado" : tituloTop3}
               </p>
               <h2 className="sb-display text-5xl sm:text-7xl md:text-9xl sb-champagne break-words">
                 {nombreActual}
               </h2>
-              {esRondaFinal && (
+              {!esEliminacion && estado.ronda_actual === 3 && (
                 <p className="sb-mono text-[var(--gold)] mt-4">
-                  Posición {lugarTop3} de {estado.secuencia_resultados.length}
+                  Posición {lugarTop3} de {cantidadTop3}
                 </p>
               )}
             </div>

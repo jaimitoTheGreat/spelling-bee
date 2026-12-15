@@ -65,6 +65,7 @@ export interface EstadoConcurso {
   total_rondas: number | null;
   secuencia_resultados: string[];
   indice_secuencia: number;
+  cantidad_eliminados?: number;
   mostrando_resultados: boolean;
   muerte_subita_intento?: number;
 }
